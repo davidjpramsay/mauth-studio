@@ -119,19 +119,7 @@ async function putJson<TResponse>(path: string, body: unknown): Promise<TRespons
   return response.json() as Promise<TResponse>;
 }
 
-async function getJson<TResponse>(path: string): Promise<TResponse> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw await responseError(response);
-  }
-
-  return response.json() as Promise<TResponse>;
-}
-
-async function getJsonWithSignal<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
+async function getJson<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
   const response = await fetch(`${API_BASE}${path}`, {
     cache: "no-store",
     signal,
@@ -192,33 +180,33 @@ export function generateTest(seed = 20) {
 }
 
 export function getSystemStatus(signal?: AbortSignal) {
-  return signal ? getJsonWithSignal<MauthSystemStatus>("/api/system/status", signal) : getJson<MauthSystemStatus>("/api/system/status");
+  return getJson<MauthSystemStatus>("/api/system/status", signal);
 }
 
 // Legacy saved-test endpoints are retained for one-time migration into project files.
 // New user-facing file saves should go through /api/storage/projects.
-export function listStoredTests<TSavedTest>() {
-  return getJson<{ tests: TSavedTest[] }>("/api/storage/tests");
+export function listStoredTests<TSavedTest>(signal?: AbortSignal) {
+  return getJson<{ tests: TSavedTest[] }>("/api/storage/tests", signal);
 }
 
-export function getStorageAutosave<TAutosave>() {
-  return getJson<{ autosave: TAutosave | null }>("/api/storage/tests/autosave");
+export function getStorageAutosave<TAutosave>(signal?: AbortSignal) {
+  return getJson<{ autosave: TAutosave | null }>("/api/storage/tests/autosave", signal);
 }
 
 export function saveStorageAutosave<TAutosave>(autosave: TAutosave) {
   return writeAutosave(() => postJson<{ autosave: TAutosave }>("/api/storage/tests/autosave", autosave));
 }
 
-export function getEditorSession<TSession>() {
-  return getJson<{ session: TSession | null }>("/api/storage/editor-session");
+export function getEditorSession<TSession>(signal?: AbortSignal) {
+  return getJson<{ session: TSession | null }>("/api/storage/editor-session", signal);
 }
 
 export function saveEditorSession<TSession>(session: TSession) {
   return writeSession(() => postJson<{ session: TSession }>("/api/storage/editor-session", session));
 }
 
-export function listStoredLogos<TLogo>() {
-  return getJson<{ logos: TLogo[] }>("/api/storage/logos");
+export function listStoredLogos<TLogo>(signal?: AbortSignal) {
+  return getJson<{ logos: TLogo[] }>("/api/storage/logos", signal);
 }
 
 export function saveStoredLogo<TLogo extends { id?: string }>(logo: TLogo) {
@@ -233,8 +221,8 @@ export function listProjects() {
   return getJson<{ projects: ProjectSummary[] }>("/api/storage/projects");
 }
 
-export function getDefaultProject() {
-  return getJson<ProjectSummary>("/api/storage/projects/default");
+export function getDefaultProject(signal?: AbortSignal) {
+  return getJson<ProjectSummary>("/api/storage/projects/default", signal);
 }
 
 export function openDefaultProjectDocumentsFolder(path: string) {
@@ -331,8 +319,8 @@ export function moveProjectFile(project: ProjectTarget, path: string, target: st
   return postJson<{ files: ProjectFileSummary[] }>(projectResource(project, `move?${query}`), {});
 }
 
-export function getProjectFile(project: ProjectTarget, filePath: string) {
-  return getJson<ProjectFileDocument>(projectResource(project, `files/${encodeProjectFilePath(filePath)}`));
+export function getProjectFile(project: ProjectTarget, filePath: string, signal?: AbortSignal) {
+  return getJson<ProjectFileDocument>(projectResource(project, `files/${encodeProjectFilePath(filePath)}`), signal);
 }
 
 export function saveProjectFile(project: ProjectTarget, filePath: string, file: ProjectFileSaveRequest) {
@@ -344,8 +332,8 @@ export function deleteProjectFile(project: ProjectTarget, filePath: string, base
   return deleteRequest(projectResource(project, `files/${encodeProjectFilePath(filePath)}${revisionQuery}`));
 }
 
-export function listProjectFileVersions(project: ProjectTarget, filePath: string) {
-  return getJson<{ versions: ProjectFileVersion[] }>(projectResource(project, `versions?path=${encodeURIComponent(filePath)}`));
+export function listProjectFileVersions(project: ProjectTarget, filePath: string, signal?: AbortSignal) {
+  return getJson<{ versions: ProjectFileVersion[] }>(projectResource(project, `versions?path=${encodeURIComponent(filePath)}`), signal);
 }
 
 export function restoreProjectFileVersion(project: ProjectTarget, filePath: string, versionId: string, baseRevision: number) {
@@ -408,7 +396,7 @@ export async function unregisterMauthAgentEditorSession(sessionId: string) {
 
 export function pollMauthAgentRequests(sessionId: string, signal?: AbortSignal) {
   const query = new URLSearchParams({ sessionId, timeoutSeconds: "25" });
-  return getJsonWithSignal<MauthAgentRequest>(`/api/agent/current/browser/requests?${query.toString()}`, signal);
+  return getJson<MauthAgentRequest>(`/api/agent/current/browser/requests?${query.toString()}`, signal);
 }
 
 export function respondMauthAgentRequest(payload: MauthAgentBrowserResponsePayload, signal?: AbortSignal) {

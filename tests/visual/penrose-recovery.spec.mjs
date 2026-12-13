@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { assessment, loadFixture } from "./fixtures.mjs";
+import { assessment, prepareFixture } from "./fixtures.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(new URL("../../packages/diagram-penrose/fixtures/diameter-circle.json", import.meta.url)));
@@ -16,9 +16,9 @@ async function setup(page, handler) {
   const config = structuredClone(fixture.student);
   config.options.labelOffsets = { "O.labelText": [6, -3], "diameter.text": [0, 7] };
   draft.questions[0].contentBlocks = [{ id: "circle", kind: "diagram", graphConfig: config }];
-  await loadFixture(page, draft);
+  await prepareFixture(page, draft);
   await page.route("**/api/diagram/penrose", handler);
-  await page.reload();
+  await page.goto("/");
   await expect(page).toHaveTitle(/Mauth/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   return config;

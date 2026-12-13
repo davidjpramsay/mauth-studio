@@ -90,6 +90,12 @@ export function investigation() {
 // All API traffic is intercepted, including absolute development URLs. These
 // rendered tests cannot read or write the teacher's live storage or bridge.
 export async function loadFixture(page, draft) {
+  await prepareFixture(page, draft);
+  await page.goto("/");
+  await page.locator("[data-document-tab-id]").first().waitFor();
+}
+
+export async function prepareFixture(page, draft) {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -122,6 +128,4 @@ export async function loadFixture(page, draft) {
     localStorage.setItem("mauth-studio.current-draft.v1", JSON.stringify(value));
     localStorage.setItem("mauth-studio.theme.v1", "light");
   }, draft);
-  await page.goto("/");
-  await page.locator("[data-document-tab-id]").first().waitFor();
 }

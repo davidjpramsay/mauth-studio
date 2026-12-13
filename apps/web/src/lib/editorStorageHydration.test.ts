@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { type AutosavedEditorSnapshot, type SavedTest } from "./editorAppPersistence.ts";
+import { normalizePersistedEditorDocumentTabsSession } from "./editorDocumentTabPersistence.ts";
 import { DEFAULT_FORMATTING_CONFIG } from "./editorFormattingConfig.ts";
 import { DEFAULT_FRONT_MATTER } from "./frontMatterConfig.ts";
 import { STARTER_LOGOS, type LogoAsset } from "./logoLibrary.ts";
@@ -10,6 +11,7 @@ import {
   autosaveSnapshotFromSavedTest,
   autosaveWithoutProjectFile,
   mergedEditorStorageLogos,
+  recoverEditorDraft,
 } from "./editorStorageHydration.ts";
 
 const customLogo: LogoAsset = {
@@ -113,4 +115,37 @@ test("autosave identity helpers read and clear project file state", () => {
   const cleared = autosaveWithoutProjectFile(snapshot);
   assert.deepEqual(autosaveProjectFileIdentity(cleared), { filePath: undefined, revision: undefined });
   assert.equal(cleared.frontMatter, snapshot.frontMatter);
+});
+
+test("draft and tab capture times, not request completion times, decide interrupted recovery", () => {
+  const earlier = "2026-12-12T14:10:05.000Z";
+  const later = "2026-12-12T14:10:06.000Z";
+  const draft = { ...savedTest(), activeTabId: "one", capturedAt: earlier, updatedAt: later };
+  const document = { ...savedTest(), frontMatter: { ...DEFAULT_FRONT_MATTER, assessmentTitle: "Last edit" } };
+  const session = normalizePersistedEditorDocumentTabsSession(
+    { activeTabId: "one", tabs: [{ id: "one", title: "Test", updatedAt: later, document }], updatedAt: later },
+    () => document,
+  );
+  assert.equal(recoverEditorDraft(draft, session)?.frontMatter.assessmentTitle, "Last edit");
+  assert.equal(recoverEditorDraft(null, session)?.frontMatter.assessmentTitle, "Last edit");
+  assert.equal(recoverEditorDraft({ ...draft, capturedAt: later }, session)?.frontMatter, draft.frontMatter);
+  assert.equal(recoverEditorDraft({ ...draft, capturedAt: "invalid" }, session)?.frontMatter, draft.frontMatter);
+  assert.equal(recoverEditorDraft({ ...draft, activeTabId: "two" }, session)?.frontMatter, draft.frontMatter);
+});
+
+test("a newer tab with the same filename in a different folder is not a newer draft", () => {
+  const owner = { id: "local-project", name: "School", documentsPath: "/One", metadata: {} };
+  const draft = { ...autosaveSnapshotFromSavedTest(savedTest(), "tests/Test.mauth", 3), activeProject: owner };
+  const document = { ...savedTest(), frontMatter: { ...DEFAULT_FRONT_MATTER, assessmentTitle: "Other school" } };
+  const tab = {
+    id: "two",
+    title: "Test",
+    filePath: "tests/Test.mauth",
+    revision: 3,
+    updatedAt: "2026-12-12T14:10:06.000Z",
+    project: { ...owner, documentsPath: "/Two" },
+    document,
+  };
+  const session = normalizePersistedEditorDocumentTabsSession({ activeTabId: tab.id, tabs: [tab] }, () => document);
+  assert.equal(recoverEditorDraft(draft, session), draft);
 });

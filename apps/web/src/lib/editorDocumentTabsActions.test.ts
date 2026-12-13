@@ -12,6 +12,7 @@ import {
   persistedDocumentTabsSession,
   reorderDocumentTabs,
   savedDocumentTabId,
+  settledDocumentTab,
   upsertDocumentTab,
   type EditorDocumentTab,
 } from "./editorDocumentTabs.ts";
@@ -42,6 +43,31 @@ function tab(id: string, filePath: string | null = null): EditorDocumentTab {
     updatedAt: "2026-07-28T00:00:00.000Z",
   };
 }
+
+test("background and restored tabs do not inherit a pending operation on another file", () => {
+  const filePath = "tests/Exam.mauth";
+  const busy: EditorDocumentTab = {
+    ...tab("exam", filePath),
+    revision: 3,
+    saveStatus: "saving",
+    statusTitle: "Opening another file",
+    statusMessage: "Opening another file",
+  };
+  const saved = settledDocumentTab(busy);
+  assert.equal(saved.saveStatus, "saved");
+  assert.equal(saved.statusMessage, "Saved to file");
+  assert.equal(saved.statusTitle, filePath + "\nSaved to file");
+  assert.equal(saved.history, busy.history);
+  assert.equal(settledDocumentTab({ ...busy, dirty: true, saveStatus: "loading" }).saveStatus, "dirty");
+  assert.equal(settledDocumentTab({ ...busy, filePath: null, dirty: true }).saveStatus, "draft");
+  assert.equal(settledDocumentTab({ ...busy, revision: null }).saveStatus, "conflict");
+  const conflict = { filePath, message: "Changed on disk", localRevision: 3 };
+  assert.equal(settledDocumentTab({ ...busy, dirty: true, conflict }).statusMessage, conflict.message);
+  const unavailable = { ...busy, saveStatus: "unavailable" as const };
+  assert.equal(settledDocumentTab(unavailable), unavailable);
+  assert.equal(persistedDocumentTabsSession([busy], busy.id).tabs[0]?.saveStatus, "saved");
+  assert.equal(busy.saveStatus, "saving");
+});
 
 test("saved tab identities are stable by project and path", () => {
   assert.equal(savedDocumentTabId("project-1", "tests/Exam.mauth"), "file:project-1:tests/Exam.mauth");
@@ -123,6 +149,14 @@ test("a hydrated draft never borrows the active saved tab id", () => {
     }),
     saved.id,
   );
+});
+
+test("a draft restores to its own tab even when the selected tab changed or its id is now saved", () => {
+  const session = persistedDocumentTabsSession([tab("draft:a"), tab("draft:b"), tab("draft:c", "Copy.mauth")], "draft:a");
+  const recover = (draftTabId: string) => hydratedDocumentTabId(session, { filePath: null, draftTabId, createDraftId: () => "new" });
+  assert.equal(recover("draft:b"), "draft:b");
+  assert.equal(recover("draft:c"), "draft:new");
+  assert.equal(recover("draft:d"), "draft:d");
 });
 
 test("persisted active tabs are restored and reject a mismatched id collision", () => {

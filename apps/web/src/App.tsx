@@ -11,6 +11,7 @@ import { DocumentEditorWorkspaceBindings } from "@/components/shell/DocumentEdit
 import { AppOverlayWorkspace } from "@/components/shell/AppOverlayWorkspace";
 import { AgentSetupPanel } from "@/components/system/AgentSetupPanel";
 import { EmptyDocumentStart } from "@/components/shell/EmptyDocumentStart";
+import { RecoveryStart } from "@/components/shell/RecoveryStart";
 import { useDocumentSessionController } from "@/hooks/useDocumentSessionController";
 import { useDesktopDocumentOpenController } from "@/hooks/useDesktopDocumentOpenController";
 import { useDesktopFileCommands } from "@/hooks/useDesktopFileCommands";
@@ -230,6 +231,11 @@ export default function App() {
   const [draftAutosaveStatus, setDraftAutosaveStatus] = useState<DraftAutosaveStatus>("loading");
   const [draftAutosaveMessage, setDraftAutosaveMessage] = useState("Loading draft autosave");
   const [storageHydrated, setStorageHydrated] = useState(false);
+  const [documentTabsHydrated, setDocumentTabsHydrated] = useState(false);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const [recoveryMode, setRecoveryMode] = useState<"disk" | "blocked" | "browser">("disk");
+  const editorReady = storageHydrated && documentTabsHydrated && recoveryMode !== "blocked";
+  const diskBackupEnabled = editorReady && recoveryMode === "disk";
   const [failedDocumentOpens, setFailedDocumentOpens] = useState<FailedDocumentOpen[]>([]);
   const questionPageBreakDragState = useQuestionPageBreakDragState();
   const {
@@ -386,7 +392,7 @@ export default function App() {
     initialActiveProjectFilePath: initialEditorDocumentOpen ? (initialEditorDraft?.activeProjectFilePath ?? null) : null,
     initialActiveProjectFileRevision: initialEditorDocumentOpen ? (initialEditorDraft?.activeProjectFileRevision ?? null) : null,
     legacySavedTests,
-    storageHydrated,
+    storageHydrated: editorReady,
     buildLegacySavedTestImport,
     isVisibleProjectFile: isVisibleProjectTestFile,
   });
@@ -418,7 +424,9 @@ export default function App() {
   const previewPaneRef = useRef<HTMLElement>(null);
 
   const editorProjectPersistenceController = useEditorProjectPersistenceController({
-    storageHydrated,
+    storageHydrated: editorReady,
+    diskBackupEnabled,
+    readActiveTabId: (): string | null => documentTabsController.activeTabIdRef.current,
     draftAutosaveStatus,
     draftAutosaveMessage,
     setDraftAutosaveStatus,
@@ -483,17 +491,20 @@ export default function App() {
   }, [activeProjectFilePathRef, frontMatterRef, showSolutionsRef]);
 
   const startupSession = useRef<Promise<PersistedEditorDocumentTabsSession | null> | null>(null);
+  const recoveredTabId = useRef<string | undefined>(undefined);
   const loadTabSession = useCallback(() => {
-    startupSession.current ??= getEditorSession<PersistedEditorDocumentTabsSession>()
-      .then(
-        (response) =>
-          normalizePersistedEditorDocumentTabsSession(response.session, normalizeDocumentTabDocument) ??
-          loadBrowserDocumentTabsSession(normalizeDocumentTabDocument),
-      )
-      .catch(() => loadBrowserDocumentTabsSession(normalizeDocumentTabDocument));
+    startupSession.current ??= getEditorSession<PersistedEditorDocumentTabsSession>(AbortSignal.timeout(10000)).then(({ session }) => {
+      if (session === null) return null;
+      const normalized = normalizePersistedEditorDocumentTabsSession(session, normalizeDocumentTabDocument);
+      // Never write a partially decoded session over an unread tab.
+      if (!normalized || normalized.tabs.length !== session.tabs.length) throw new Error("Invalid recovery tabs");
+      return normalized;
+    });
     return startupSession.current;
   }, []);
   useEditorStorageHydrationController({
+    attempt: recoveryAttempt,
+    onStorageReadFailure: () => setRecoveryMode("blocked"),
     loadTabSession,
     activeProject,
     legacySavedTests,
@@ -502,6 +513,7 @@ export default function App() {
     setLegacySavedTests,
     replaceLogoLibrary,
     restoreAutosave: ({ snapshot, project, cleanFingerprint, conflict }) => {
+      recoveredTabId.current = snapshot.activeTabId;
       restoreEditorSnapshot(snapshot);
       const owner = project ?? snapshot.activeProject;
       if (owner) setActiveProject(owner);
@@ -534,6 +546,7 @@ export default function App() {
     documentTocItems,
     activePreviewAnchor,
   } = useEditorWorkspacePresentationController({
+    workspaceMounted: editorReady && editorDocumentOpen,
     frontMatter,
     questions,
     sectionHeadings,
@@ -635,24 +648,27 @@ export default function App() {
     readLogos: () => logosRef.current,
   });
   const printDocument = usePrintController({
+    enabled: editorReady && editorDocumentOpen,
     resolvePrintTitle,
     setPrintPreviewMounted,
     documentKey: `${currentDocumentFingerprint}:${previewShowSolutions}`,
     exportBusyRef: pdfExportController.busyRef,
     confirm: mauthDialogs.confirm,
   });
-  const [documentTabsHydrated, setDocumentTabsHydrated] = useState(false);
   const [sessionBackupUnavailable, setSessionBackupUnavailable] = useState(false);
   useEffect(() => {
-    if (!storageHydrated || documentTabsHydrated) return;
+    if (!storageHydrated || documentTabsHydrated || recoveryMode === "blocked") return;
     let cancelled = false;
 
-    void loadTabSession()
-      .then(async (session) => {
+    const sessionRead = recoveryMode === "browser" ? Promise.resolve(null) : loadTabSession();
+    void sessionRead
+      .then(async (diskSession) => {
         if (cancelled) return;
+        const session = diskSession ?? loadBrowserDocumentTabsSession(normalizeDocumentTabDocument);
         const currentFilePath = activeProjectFilePathRef.current;
         const currentTabId = hydratedDocumentTabId(session, {
           filePath: currentFilePath,
+          draftTabId: recoveredTabId.current,
           projectId: activeProject?.id,
           documentsPath: activeProject?.documentsPath,
           createDraftId: () => id("document"),
@@ -664,7 +680,7 @@ export default function App() {
         setDocumentTabsHydrated(true);
       })
       .catch(() => {
-        if (!cancelled) setDocumentTabsHydrated(true);
+        if (!cancelled) setRecoveryMode("blocked");
       });
 
     return () => {
@@ -678,18 +694,20 @@ export default function App() {
     documentTabsHydrated,
     editorDocumentOpenRef,
     loadTabSession,
+    recoveryMode,
     replaceDocumentTabsFromPersistence,
     storageHydrated,
   ]);
 
   useEffect(() => {
-    if (!storageHydrated || !documentTabsHydrated) return;
+    if (!editorReady) return;
     let cancelled = false;
     let timeout: number;
     async function persistSession() {
       const currentTabs = editorDocumentOpenRef.current ? currentDocumentTabsSnapshot() : documentTabsController.tabsRef.current;
       const session = persistedDocumentTabsSession(currentTabs, documentTabsController.activeTabIdRef.current);
       saveBrowserDocumentTabsSession(session);
+      if (!diskBackupEnabled) return;
       try {
         await saveEditorSession(session);
         if (!cancelled) setSessionBackupUnavailable(false);
@@ -709,14 +727,14 @@ export default function App() {
     activeProjectFileRevision,
     currentDocumentFingerprint,
     currentDocumentTabsSnapshot,
-    documentTabsHydrated,
+    diskBackupEnabled,
+    editorReady,
     documentTabsController.activeTabId,
     documentTabsController.activeTabIdRef,
     documentTabsController.tabs,
     documentTabsController.tabsRef,
     editorDocumentOpenRef,
     headerStorageStatus,
-    storageHydrated,
   ]);
   const visibleDocumentTabs = useMemo(
     () =>
@@ -749,7 +767,7 @@ export default function App() {
     ],
   );
   useUnsavedChangesBeforeUnloadController({
-    editorDocumentOpen: editorDocumentOpen || visibleDocumentTabs.length > 0,
+    editorDocumentOpen: editorReady && (editorDocumentOpen || visibleDocumentTabs.length > 0),
     fileOperationBusy,
     hasUnsavedProjectChanges: hasUnsavedProjectChanges || visibleDocumentTabs.some((tab) => tab.filePath !== null && tab.dirty),
     hasUnsavedDraftChanges: hasUnsavedDraftChanges || visibleDocumentTabs.some((tab) => tab.filePath === null && tab.dirty),
@@ -788,8 +806,8 @@ export default function App() {
     editorPaneRef,
     previewPaneRef,
     documentTocItems,
-    showEditor,
-    showPreview,
+    showEditor: editorReady && editorDocumentOpen && showEditor,
+    showPreview: editorReady && editorDocumentOpen && showPreview,
     paneMode,
     activeQuestionId,
     activeTocItemId,
@@ -910,7 +928,7 @@ export default function App() {
     removeSubpart: (questionId, part, subpartId) => removeSubpart(questionId, part, subpartId),
     removeSubpartBlock: (questionId, part, subpart, blockId) => removeSubpartBlock(questionId, part, subpart, blockId),
     activateEditorAnchor,
-    globalDeleteEnabled: true,
+    globalDeleteEnabled: editorReady && editorDocumentOpen,
     fileManagerOpen,
     activeGlobalDeleteAnchor: activeRailItemId.startsWith("pb:") ? activeRailItemId : activeTocItemId,
     isDeleteEvent: nativeKeyboardDeleteRequested,
@@ -939,9 +957,9 @@ export default function App() {
   useEffect(
     () =>
       window.mauthDesktop?.onOpenSolutionValidation(() => {
-        if (supportsSolutionValidation) setSolutionValidationOpen(true);
+        if (editorReady && supportsSolutionValidation) setSolutionValidationOpen(true);
       }),
-    [setSolutionValidationOpen, supportsSolutionValidation],
+    [editorReady, setSolutionValidationOpen, supportsSolutionValidation],
   );
 
   const { contextActionsForAnchor } = useEditorContextActionsController({
@@ -1096,7 +1114,7 @@ export default function App() {
         (tab) =>
           tab.id !== documentTabsController.activeTabIdRef.current && desktopDocumentPath(tab.project, tab.filePath) === absolutePath,
       ),
-    storageHydrated,
+    storageHydrated: editorReady,
     activeProject,
     projectFiles,
     activeProjectFilePath,
@@ -1109,7 +1127,7 @@ export default function App() {
     hasUnsavedProjectChanges,
     hasUnsavedDraftChanges,
     currentProjectFileName,
-    draftAutosaveStatus,
+    draftAutosaveStatus: diskBackupEnabled ? draftAutosaveStatus : "unavailable",
     revisionMissingErrorMessage: PROJECT_FILE_REVISION_MISSING_ERROR,
     activeFileSyncIntervalMs: ACTIVE_PROJECT_FILE_SYNC_INTERVAL_MS,
     currentDocument: currentEditorDocument,
@@ -1204,10 +1222,7 @@ export default function App() {
     closeEditorDocument,
     confirmCurrentDocumentClose,
   } = documentSessionController;
-  useDesktopDocumentOpenController(
-    useStableEvent(openExternalProjectDocument),
-    storageHydrated && documentTabsHydrated && !fileOperationBusy,
-  );
+  useDesktopDocumentOpenController(useStableEvent(openExternalProjectDocument), editorReady && !fileOperationBusy);
 
   const activateDocumentTab = useStableEvent(async (tabId: string) => {
     await documentTabsController.activateTab(tabId);
@@ -1261,6 +1276,7 @@ export default function App() {
   }
 
   const handleDesktopCloseActiveDocument = useStableEvent(() => {
+    if (!editorReady) return;
     const activeTabId = documentTabsController.activeTabIdRef.current;
     if (activeTabId) {
       void closeDocumentTab(activeTabId);
@@ -1322,7 +1338,7 @@ export default function App() {
   };
 
   useDesktopFileCommands({
-    ready: storageHydrated && documentTabsHydrated && !fileOperationBusy,
+    ready: editorReady && !fileOperationBusy,
     documentOpen: editorDocumentOpen,
     documentId: documentTabsController.activeTabId,
     project: activeProject,
@@ -1585,7 +1601,7 @@ export default function App() {
   };
 
   useEditorAgentBridgeController({
-    enabled: storageHydrated && documentTabsHydrated,
+    enabled: editorReady,
     activeProject,
     activeProjectFilePathRef,
     activeProjectFileRevisionRef,
@@ -1694,6 +1710,23 @@ export default function App() {
     clearPendingDocumentJumps,
   });
   const { moveQuestionByKeyboard } = questionPageBreakDragController;
+
+  // A cached snapshot can precede the disk draft and tab list. Never let
+  // the user edit a document that is about to be replaced by recovery.
+  if (!editorReady) {
+    return (
+      <RecoveryStart
+        blocked={recoveryMode === "blocked"}
+        onRetry={() => {
+          startupSession.current = null;
+          setStorageHydrated(false);
+          setRecoveryMode("disk");
+          setRecoveryAttempt((previous) => previous + 1);
+        }}
+        onContinue={() => setRecoveryMode("browser")}
+      />
+    );
+  }
 
   return (
     <>

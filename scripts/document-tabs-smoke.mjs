@@ -450,6 +450,7 @@ async function run() {
     await (await findTextarea(page, "Tab 1 edited wording")).fill("Tab 1 original wording");
 
     for (let index = 3; index <= 8; index += 1) await openDocument(page, `tests/Tab ${index}.mauth`);
+    assert.equal(await documentTab(page, "Tab 7").locator('[aria-label^="Saved to file"]').count(), 1);
 
     const rail = page.locator(".document-tab-rail");
     const railSize = await rail.evaluate((element) => ({ clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }));
@@ -467,14 +468,26 @@ async function run() {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("tablist", { name: "Open documents" }).waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await page.locator("[data-document-tab-id]").count(), beforeReloadCount);
+    assert.equal(await documentTab(page, "Tab 7").locator('[aria-label^="Saved to file"]').count(), 1);
+    assert.equal(await documentTab(page, "Tab 8").getAttribute("aria-selected"), "true");
 
     await documentTab(page, "Tab 2").getByRole("button", { name: "Close Tab 2" }).click();
     await documentTab(page, "Tab 2").waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await documentTab(page, "Tab 8").getAttribute("aria-selected"), "true");
+    await page.getByText("Tab 8 original wording").first().waitFor({ state: "visible", timeout: 8000 });
+
+    await documentTab(page, "Tab 3").getByRole("button", { name: "Open Tab 3" }).click();
     await page.getByText("Tab 3 original wording").first().waitFor({ state: "visible", timeout: 8000 });
+    await documentTab(page, "Tab 3").getByRole("button", { name: "Close Tab 3" }).click();
+    await documentTab(page, "Tab 3").waitFor({ state: "detached", timeout: 8000 });
+    await page.getByText("Tab 4 original wording").first().waitFor({ state: "visible", timeout: 8000 });
+    assert.equal(await documentTab(page, "Tab 4").getAttribute("aria-selected"), "true");
 
     await delay(500);
     const persisted = await requestJson("/api/storage/editor-session");
-    assert.equal(persisted.session.tabs.length, beforeReloadCount - 1);
+    assert.equal(persisted.session.tabs.length, beforeReloadCount - 2);
+    assert.ok(persisted.session.tabs.every((tab) => tab.saveStatus === "saved"));
+    assert.equal(persisted.session.activeTabId, await documentTab(page, "Tab 4").getAttribute("data-document-tab-id"));
     assert.deepEqual(consoleErrors, []);
 
     console.log(
@@ -490,7 +503,8 @@ async function run() {
             [alternateTheme]: alternateStatusContrast,
           },
           restoredAfterReload: true,
-          backgroundCloseRestoredNextTab: true,
+          backgroundCloseKeptActiveTab: true,
+          activeCloseRestoredNextTab: true,
           screenshot: path.join(outputDir, "document-tabs.png"),
         },
         null,

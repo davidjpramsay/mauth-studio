@@ -36,7 +36,7 @@ For assessment authoring, inspect the live document through the installed app's 
 - **Product:** local-first desktop mathematics assessment authoring, with optional external-agent authoring through the same structured action layer as the UI. macOS is the only distributed build today.
 - **Current release:** signed and notarized Apple Silicon alpha `v0.1.5`; the public DMG, ZIP updater artifact, metadata, blockmap, release notes, and GitHub Pages download page are published.
 - **Normal use:** open **Mauth Studio.app**. It owns its local FastAPI sidecar and needs no open Terminal window.
-- **Startup:** the app shows a local loading state immediately, waits only on `/api/health`, then replaces it with the editor; the packaged Python sidecar is an onedir bundle and does not extract itself on every launch.
+- **Startup:** the app shows a loading state immediately, waits on `/api/health`, then restores the draft and tabs before enabling editing. The packaged Python sidecar is an onedir bundle and does not extract itself on every launch.
 - **Development:** use `pnpm desktop:dev`; `pnpm macos:dev` remains an alias. React/CSS and API edits are watched, while Electron main-process and packaging edits require a restart.
 - **Documents:** visible `.mauth` files live in the selected folder. Shared state and recovery live under `~/Library/Application Support/Mauth Studio/storage`.
 - **Tabs:** several documents can be open with independent history, dirty state, revision, autosave, drag-to-reorder, Command-W close-first behavior, and explicit agent `documentId` targeting.
@@ -50,14 +50,16 @@ For assessment authoring, inspect the live document through the installed app's 
 ```text
 branch: CURRENT
 baseline commit: HEAD
-App.tsx: 1886 lines
+App.tsx: 1919 lines
 SelectionInspector.tsx: 153 lines after the focused basic-block, diagram-router, renderer-specific settings extractions, explicit Solutions-mode binding, Investigation diagram selection support, pane-local responsive ownership, Content return action, and actionable empty state
 worktree: clean at this checkpoint; assistant setup and 0.1.6 release review
 ```
 
 ### 13 December Release Review
 
-Tab identity is independent of the file path after Save As. Duplicate filenames carry a folder cue. Each recovery draft remembers its owning project; switching tabs no longer waits for a cloud-folder change. Disk recovery continues when browser storage is full. Save, close and version restore guard against delayed replies and changes to the active document. A desktop quit checks background drafts too. The bridge waits for tab hydration and drops requests that expired before delivery.
+A delayed startup test reproduced lost input when the cached draft was editable before recovery finished. The editor, preview sizing, document commands, MCP registration and backup writes now wait for both the active draft and open tabs. Finder requests remain queued across a retry. If local recovery fails, Retry rereads both sources; continuing without disk backup keeps the original recovery files untouched. A slow external revision comparison is separate and cannot block local backup indefinitely. A second launch test reproduced an interruption between independent backup writes. Recovery now compares capture times and keeps unsaved drafts attached to their original tab ids.
+
+Tab identity is independent of the file path after Save As. Duplicate filenames carry a folder cue. Background tabs no longer inherit a pending open status from the next file. Each recovery draft remembers its owning project; switching tabs no longer waits for a cloud-folder change. Disk recovery continues when browser storage is full. Save, close and version restore guard against delayed replies and changes to the active document. A desktop quit checks background drafts too. The bridge waits for tab hydration and drops requests that expired before delivery.
 
 The review also covers missing status fields, the Marks field at small widths, real starter points and dimension endpoints in 3D, postponing and retrying updates, and release asset verification. Run `pnpm check`, the isolated browser suite and the two packaged smokes before distributing. See [storage](storage.md), [agent bridge](agent-bridge.md), [release process](macos-release.md) and [release notes](releases/v0.1.6.md). Historical checkpoints below describe the app at their own dates, not the current release.
 

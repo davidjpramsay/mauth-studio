@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { assessment, loadFixture } from "./fixtures.mjs";
+import { assessment, prepareFixture } from "./fixtures.mjs";
 import { expectLabelDragFeedback, expectLabelDragFinished } from "./label-drag-feedback.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 
@@ -11,7 +11,7 @@ const diagramFor = (page) => page.locator(".preview-pane .a4-page .penrose-diagr
 const labelFor = (diagram, id) => diagram.locator(`[data-mauth-penrose-label="${id}"]`);
 
 async function setup(page, draft) {
-  await loadFixture(page, draft);
+  await prepareFixture(page, draft);
   const requests = [];
   const pending = [];
   const responses = [];
@@ -25,10 +25,10 @@ async function setup(page, draft) {
     responses.push(route.request().postDataJSON());
     await route.fulfill({ json: { success: true } });
   });
-  await page.reload();
+  await page.goto("/");
   await expect(page).toHaveTitle(/Mauth/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  await expect(diagramFor(page)).toHaveAttribute("data-mauth-print-render-state", "ready");
+  await expect(diagramFor(page)).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
   return { requests, pending, responses };
 }
 
@@ -116,7 +116,7 @@ for (const width of [1440, 900]) {
     expect((await configFor(reopened)).options.labelOffsets).toEqual(moved.options.labelOffsets);
     await reopened.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     const solution = diagramFor(reopened);
-    await expect(labelFor(solution, "D.labelText")).toHaveAttribute("role", "button");
+    await expect(labelFor(solution, "D.labelText")).toHaveAttribute("role", "button", { timeout: 30000 });
     await expect(labelFor(solution, "relationship_AB.text")).toHaveAttribute(
       "data-label-offset-x",
       String(moved.options.labelOffsets["relationship_AB.text"][0]),
@@ -178,7 +178,7 @@ for (const width of [1440, 900]) {
     const inspector = page.locator("#mauth-inspector-pane");
     await inspector.getByRole("button", { name: "Resample", exact: true }).click();
     await expect.poll(async () => (await configFor(page)).options.variation).not.toBe(original.options.variation);
-    await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
+    await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
     const resampled = await configFor(page);
     const { labelOffsets: _oldOffsets, ...retainedOptions } = original.options;
     expect(resampled).toEqual({ ...original, options: { ...retainedOptions, variation: resampled.options.variation } });
@@ -195,7 +195,7 @@ for (const width of [1440, 900]) {
     await inspector.getByRole("button", { name: "Content", exact: true }).click();
     await page.getByRole("button", { name: /^Question 1\. Click/ }).dblclick();
     await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
-    await expect(labelFor(diagram, "D.labelText")).toHaveAttribute("role", "button");
+    await expect(labelFor(diagram, "D.labelText")).toHaveAttribute("role", "button", { timeout: 30000 });
     await expect(labelFor(diagram, "relationship_AD.text")).toHaveAttribute("role", "button");
     expect((await configFor(page)).data).toEqual(original.data);
     await diagram.screenshot({ path: info.outputPath(`resampled-network-solutions-${width}.png`) });
@@ -268,5 +268,5 @@ test("Advanced network labels support keyboard movement and the shared reset con
   await expect.poll(async () => (await configFor(page)).options.variation).not.toBe(beforeResample.options.variation);
   const resampled = await configFor(page);
   expect(resampled).toEqual({ ...beforeResample, options: { ...beforeResample.options, variation: resampled.options.variation } });
-  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
+  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
 });

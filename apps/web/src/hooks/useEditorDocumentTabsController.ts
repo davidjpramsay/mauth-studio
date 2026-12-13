@@ -14,6 +14,7 @@ import {
   nextActiveDocumentTabId,
   reorderDocumentTabs,
   savedDocumentTabId,
+  settledDocumentTab,
   upsertDocumentTab,
   type EditorDocumentTab,
   type PersistedEditorDocumentTabsSession,
@@ -50,7 +51,7 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
     const currentId = activeTabIdRef.current;
     if (!currentId) return null;
     const existing = tabsRef.current.find((tab) => tab.id === currentId) ?? null;
-    const captured = captureCurrentTabRef.current(existing, currentId);
+    const captured = settledDocumentTab(captureCurrentTabRef.current(existing, currentId));
     setTabs(upsertDocumentTab(tabsRef.current, captured));
     return captured;
   }
@@ -115,7 +116,7 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
   }
 
   async function replaceTabsFromPersistence(session: PersistedEditorDocumentTabsSession, currentTab?: EditorDocumentTab | null) {
-    const restoredTabs = session.tabs.map((tab) => ({ ...tab, history: { undo: [], redo: [] } }));
+    const restoredTabs = session.tabs.map((tab) => ({ ...settledDocumentTab(tab), history: { undo: [], redo: [] } }));
     const plan = documentTabsPersistencePlan(restoredTabs, session.activeTabId, currentTab);
     setTabs(plan.tabs);
     setActiveTabId(plan.activeTabId);

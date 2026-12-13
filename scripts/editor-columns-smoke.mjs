@@ -879,6 +879,11 @@ async function mockStorageApi(page) {
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({ tests: [] }) });
       return;
     }
+    if (pathname === "/api/storage/editor-session") {
+      const session = request.method() === "POST" ? request.postDataJSON() : null;
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({ session }) });
+      return;
+    }
     if (pathname === "/api/storage/tests/autosave") {
       const autosave = request.method() === "POST" ? JSON.parse(request.postData() ?? "null") : null;
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({ autosave }) });

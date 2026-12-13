@@ -17,6 +17,7 @@ import { pageFormatFromConfig } from "@/lib/previewPageFormat";
 import { previewAnchorForEditorAnchor } from "@/lib/scrollAnchors";
 
 interface UseEditorWorkspacePresentationControllerOptions {
+  workspaceMounted: boolean;
   frontMatter: FrontMatterConfig;
   questions: QuestionBlock[];
   sectionHeadings: DocumentSectionHeading[];
@@ -34,6 +35,7 @@ interface UseEditorWorkspacePresentationControllerOptions {
 }
 
 export function useEditorWorkspacePresentationController({
+  workspaceMounted,
   frontMatter,
   questions,
   sectionHeadings,
@@ -74,7 +76,7 @@ export function useEditorWorkspacePresentationController({
   const { previewFitScale, previewLayoutScale, resetPreviewZoom } = usePreviewZoomController({
     previewPaneRef,
     currentPageFormat,
-    showPreview,
+    showPreview: workspaceMounted && showPreview,
   });
   const workspaceStyle = useMemo(() => editorWorkspaceGridStyle(paneMode, showInspectorPane), [paneMode, showInspectorPane]);
   const appShellStyle = useMemo(() => editorAppShellGridStyle(tocOpen), [tocOpen]);

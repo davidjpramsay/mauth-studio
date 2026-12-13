@@ -5,6 +5,7 @@ import type { HeaderSaveStatus } from "@/hooks/useProjectFileStatus";
 import type { ProjectSaveConflict } from "@/hooks/useProjectFilesController";
 import type { EditorDocumentState, EditorHistorySnapshot } from "@/lib/editorApplicationRuntime";
 import { parentTestPath, testPathFromProjectPath } from "./projectFiles.ts";
+import { MISSING_PROJECT_REVISION_MESSAGE } from "./projectSaveConflicts.ts";
 
 export interface EditorDocumentTabNavigation {
   activeQuestionId: string;
@@ -33,6 +34,23 @@ export interface EditorDocumentTab {
 
 export type PersistedEditorDocumentTab = Omit<EditorDocumentTab, "history">;
 
+// The live header can be busy opening a different file. That operation does
+// not belong to the outgoing tab and cannot survive a session restart.
+export function settledDocumentTab<T extends PersistedEditorDocumentTab>(tab: T): T {
+  if (tab.saveStatus !== "saving" && tab.saveStatus !== "loading") return tab;
+  const status = (saveStatus: HeaderSaveStatus, statusMessage: string) => ({
+    ...tab,
+    saveStatus,
+    statusMessage,
+    statusTitle: [tab.filePath, statusMessage].filter(Boolean).join("\n"),
+  });
+  if (tab.conflict) return status("conflict", tab.conflict.message);
+  if (!tab.filePath) return status("draft", "New file not saved");
+  if (tab.revision == null) return status("conflict", MISSING_PROJECT_REVISION_MESSAGE);
+  if (tab.dirty) return status("dirty", "Unsaved file changes");
+  return status("saved", "Saved to file");
+}
+
 export interface PersistedEditorDocumentTabsSession {
   activeTabId: string | null;
   tabs: PersistedEditorDocumentTab[];
@@ -43,6 +61,7 @@ export type DocumentTabDropPlacement = "before" | "after";
 
 interface HydratedDocumentTabIdOptions {
   filePath: string | null;
+  draftTabId?: string | null;
   projectId?: string | null;
   documentsPath?: string | null;
   createDraftId?: () => string;
@@ -97,7 +116,7 @@ export function availableDocumentTabId(tabs: readonly Pick<EditorDocumentTab, "i
 
 export function hydratedDocumentTabId(
   session: PersistedEditorDocumentTabsSession | null,
-  { filePath, projectId, documentsPath, createDraftId = () => crypto.randomUUID() }: HydratedDocumentTabIdOptions,
+  { filePath, draftTabId, projectId, documentsPath, createDraftId = () => crypto.randomUUID() }: HydratedDocumentTabIdOptions,
 ) {
   const activeTab = session?.tabs.find((tab) => tab.id === session.activeTabId);
   if (filePath && !documentsPath && activeTab?.filePath === filePath) return activeTab.id;
@@ -110,8 +129,11 @@ export function hydratedDocumentTabId(
   if (matchingTab) return matchingTab.id;
 
   if (!filePath) {
-    const persistedActiveTab = session?.tabs.find((tab) => tab.id === session.activeTabId);
-    if (persistedActiveTab?.filePath === null) return persistedActiveTab.id;
+    if (draftTabId) {
+      const owner = session?.tabs.find((tab) => tab.id === draftTabId);
+      return owner?.filePath ? draftDocumentTabId(createDraftId) : draftTabId;
+    }
+    if (activeTab?.filePath === null) return activeTab.id;
     return draftDocumentTabId(createDraftId);
   }
 
@@ -199,6 +221,6 @@ export function persistedDocumentTabsSession(
 ): PersistedEditorDocumentTabsSession {
   return {
     activeTabId,
-    tabs: tabs.map(({ history: _history, ...tab }) => tab),
+    tabs: tabs.map(({ history: _history, ...tab }) => settledDocumentTab(tab)),
   };
 }

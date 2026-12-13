@@ -97,16 +97,22 @@ test("automatic edges update during an actual pointer rotation", async ({ page }
   const draft = assessment(1);
   draft.questions[0].contentBlocks = [{ id: "pyramid", kind: "diagram", graphConfig: pyramid() }];
   await loadFixture(page, draft);
-  const graph = page.locator('.preview-pane .a4-page [data-mauth-diagram-type="graph3d"]').first();
+  const graph = page.locator('.preview-pane .a4-page [data-mauth-diagram-type="graph3d"]').filter({ visible: true }).first();
   await expect(graph.locator("[data-mauth-graph3d-auto-edge]")).toHaveCount(8);
   await expect(graph.locator('[data-mauth-graph3d-dimension-line="height"]')).toHaveAttribute("stroke-dasharray", /.+/);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  // Wait for the graph to settle and receive pointer events before measuring the drag.
+  await graph.hover({ position: { x: 365, y: 252 } });
   const before = await styles(graph);
-  await graph.scrollIntoViewIfNeeded();
   const box = await graph.boundingBox();
-  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.7);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.55, { steps: 24 });
-  await expect.poll(() => styles(graph)).not.toEqual(before);
+  await expect
+    .poll(async () => {
+      const after = await styles(graph);
+      return Object.keys(after).length === 8 && Object.keys(before).some((edge) => dashed(after[edge]) !== dashed(before[edge]));
+    })
+    .toBe(true);
   await expect(graph.locator('[data-mauth-graph3d-dimension-line="height"]')).toHaveAttribute("stroke-dasharray", /.+/);
   await page.mouse.up();
   await graph.screenshot({ path: info.outputPath("pointer-rotated.png") });

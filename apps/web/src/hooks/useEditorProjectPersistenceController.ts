@@ -16,6 +16,8 @@ import { selectedLogoForFrontMatter, type LogoAsset } from "@/lib/logoLibrary";
 
 interface UseEditorProjectPersistenceControllerOptions {
   storageHydrated: boolean;
+  diskBackupEnabled: boolean;
+  readActiveTabId: () => string | null;
   draftAutosaveStatus: DraftAutosaveStatus;
   draftAutosaveMessage: string;
   setDraftAutosaveStatus: Dispatch<SetStateAction<DraftAutosaveStatus>>;
@@ -56,6 +58,8 @@ interface UseEditorProjectPersistenceControllerOptions {
 
 export function useEditorProjectPersistenceController({
   storageHydrated,
+  diskBackupEnabled,
+  readActiveTabId,
   draftAutosaveStatus,
   draftAutosaveMessage,
   setDraftAutosaveStatus,
@@ -154,11 +158,16 @@ export function useEditorProjectPersistenceController({
 
   useDraftAutosaveController<AutosavedEditorSnapshot>({
     storageHydrated,
+    diskBackupEnabled,
     editorDocumentOpen,
     activeProjectFilePath,
     activeProjectFileRevision,
     draftChangeKey,
-    createAutosaveSnapshot: currentDraftSnapshotForStorage,
+    createAutosaveSnapshot: () => ({
+      ...currentDraftSnapshotForStorage(),
+      activeTabId: editorDocumentOpenRef.current ? (readActiveTabId() ?? undefined) : undefined,
+      capturedAt: new Date().toISOString(),
+    }),
     persistLocalDraft: persistCurrentDraft,
     saveDiskAutosave: async (snapshot) => {
       const autosaveResponse = await saveStorageAutosave<AutosavedEditorSnapshot>(snapshot);

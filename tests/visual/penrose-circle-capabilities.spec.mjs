@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { assessment, loadFixture } from "./fixtures.mjs";
+import { assessment, prepareFixture } from "./fixtures.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 const fixture = JSON.parse(fs.readFileSync(new URL("../../packages/diagram-penrose/fixtures/diameter-circle.json", import.meta.url)));
 
@@ -38,7 +38,7 @@ for (const width of [1440, 900]) {
         },
       },
     ];
-    await loadFixture(page, draft);
+    await prepareFixture(page, draft);
     await page.route("**/api/diagram/penrose", async (route) =>
       route.fulfill({ json: await renderGeometricConstructionDiagram(route.request().postDataJSON()) }),
     );
@@ -49,7 +49,7 @@ for (const width of [1440, 900]) {
       responses.push(route.request().postDataJSON());
       await route.fulfill({ json: { success: true } });
     });
-    await page.reload();
+    await page.goto("/");
     await expect(page).toHaveTitle(/Mauth/);
     for (const solutions of [false, true]) {
       if (solutions) await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();

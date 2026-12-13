@@ -49,6 +49,8 @@ export interface AutosavedEditorSnapshot<
   activeProject?: ProjectSummary;
   activeProjectFilePath?: string;
   activeProjectFileRevision?: number;
+  activeTabId?: string;
+  capturedAt?: string;
   documentOpen?: boolean;
   updatedAt?: string;
 }
@@ -180,6 +182,8 @@ export function createEditorPersistence<
       documentFlow,
       formattingConfig,
       logo: normalizeLogoAsset(record.logo),
+      ...(typeof record.activeTabId === "string" && record.activeTabId ? { activeTabId: record.activeTabId } : {}),
+      ...(typeof record.capturedAt === "string" ? { capturedAt: record.capturedAt } : {}),
       ...(record.activeProjectFilePath && record.activeProject
         ? { activeProject: recoveredProjectSummary(record.activeProject) ?? undefined }
         : {}),

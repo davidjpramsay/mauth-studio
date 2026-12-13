@@ -25,11 +25,14 @@ export function useProjectAutosaveResolutionController<TAutosave extends Project
   savedDocumentToAutosaveSnapshot,
 }: UseProjectAutosaveResolutionControllerOptions<TAutosave, TSavedDocument>) {
   async function resolveAutosaveAgainstProjectFile(snapshot: TAutosave): Promise<ProjectAutosaveResolution<TAutosave>> {
+    // A cloud comparison is optional. Keep one budget for all its reads;
+    // the already loaded local draft is authoritative when it times out.
+    const signal = AbortSignal.timeout(5000);
     return resolveProjectAutosaveAgainstFile(snapshot, {
       activeProject,
-      getDefaultProject,
-      getProjectFile,
-      listProjectFileVersions,
+      getDefaultProject: () => getDefaultProject(signal),
+      getProjectFile: (project, path) => getProjectFile(project, path, signal),
+      listProjectFileVersions: (project, path) => listProjectFileVersions(project, path, signal),
       parseSavedDocument,
       savedDocumentFingerprint,
       autosaveSnapshotFingerprint,

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { assessment, loadFixture } from "./fixtures.mjs";
+import { assessment, prepareFixture } from "./fixtures.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 
 const advanced = {
@@ -45,11 +45,11 @@ for (const type of ["geometricConstruction", "network", "setDiagram"]) {
     });
     const draft = assessment(1);
     draft.questions[0].contentBlocks = [{ id: "security", kind: "diagram", graphConfig: { ...advanced, type } }];
-    await loadFixture(page, draft);
+    await prepareFixture(page, draft);
     await page.route("**/api/diagram/penrose", (route) => route.fulfill({ json: response }));
     // Load only after the specific route is in place. Depending on when the
     // first render starts it may already have the response, with no Retry.
-    await page.reload();
+    await page.goto("/");
     const diagram = page.locator(".preview-pane .a4-page .penrose-diagram").filter({ visible: true }).first();
     await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
     // The app adds its own cursor/touch styles to draggable label wrappers.

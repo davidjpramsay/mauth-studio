@@ -179,6 +179,7 @@ test("hydrateInitialStorage restores disk autosave when its cloud file cannot be
   const restored: AutosaveSnapshot[] = [];
   const statuses: string[] = [];
   const messages: string[] = [];
+  let readFailed = false;
 
   await hydrateInitialStorage(
     runtime({
@@ -189,6 +190,9 @@ test("hydrateInitialStorage restores disk autosave when its cloud file cannot be
       }),
       resolveAutosaveAgainstProjectFile: async () => {
         throw new Error("Storage unavailable");
+      },
+      onStorageReadFailure: () => {
+        readFailed = true;
       },
       restoreAutosave: ({ autosave }) => restored.push(autosave),
       setDraftAutosaveStatus: (status) => statuses.push(status),
@@ -202,6 +206,7 @@ test("hydrateInitialStorage restores disk autosave when its cloud file cannot be
   );
   assert.deepEqual(statuses, ["unavailable"]);
   assert.match(messages[0] ?? "", /recovered draft/i);
+  assert.equal(readFailed, false);
 });
 
 test("hydrateInitialStorage deletes disk logos removed by library reconciliation", async () => {
@@ -229,6 +234,7 @@ test("hydrateInitialStorage reports unavailable storage when disk hydration fail
   const statuses: string[] = [];
   const messages: string[] = [];
   const hydrated: boolean[] = [];
+  let readFailed = false;
 
   await hydrateInitialStorage(
     runtime({
@@ -237,6 +243,9 @@ test("hydrateInitialStorage reports unavailable storage when disk hydration fail
       },
       restoreAutosave: () => {
         throw new Error("restore should not run");
+      },
+      onStorageReadFailure: () => {
+        readFailed = true;
       },
       setDraftAutosaveStatus: (status) => statuses.push(status),
       setDraftAutosaveMessage: (message) => messages.push(message),
@@ -247,6 +256,38 @@ test("hydrateInitialStorage reports unavailable storage when disk hydration fail
   assert.deepEqual(statuses, ["unavailable"]);
   assert.deepEqual(messages, ["API unavailable: using browser backup only"]);
   assert.deepEqual(hydrated, [true]);
+  assert.equal(readFailed, true);
+});
+
+test("cancelled recovery failures cannot block or overwrite a later startup", async () => {
+  for (const source of ["local", "project"]) {
+    let cancelled = false;
+    const calls: string[] = [];
+    const fail = () => {
+      cancelled = true;
+      throw new Error("Read interrupted");
+    };
+    await hydrateInitialStorage(
+      runtime({
+        loadDiskStorage: async () =>
+          source === "local"
+            ? fail()
+            : {
+                legacySavedTests: [],
+                logos: [],
+                autosave: { id: "old", activeProjectFilePath: "tests/Old.mauth", activeProjectFileRevision: 1 },
+              },
+        resolveAutosaveAgainstProjectFile: async () => fail(),
+        loadBrowserAutosave: () => ({ id: "cached" }),
+        isCancelled: () => cancelled,
+        onStorageReadFailure: () => calls.push("blocked"),
+        restoreAutosave: () => calls.push("restore"),
+        setDraftAutosaveStatus: () => calls.push("status"),
+        setStorageHydrated: () => calls.push("ready"),
+      }),
+    );
+    assert.deepEqual(calls, []);
+  }
 });
 
 test("hydrateInitialStorage restores browser backup when disk hydration fails", async () => {

@@ -304,6 +304,8 @@ class AutosaveRequest(BaseModel):
     activeProject: dict[str, Any] | None = None
     activeProjectFilePath: str | None = None
     activeProjectFileRevision: int | None = None
+    activeTabId: str | None = None
+    capturedAt: str | None = None
 
 
 class EditorSessionRequest(BaseModel):

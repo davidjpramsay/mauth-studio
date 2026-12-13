@@ -336,6 +336,8 @@ class FileTestStorage:
             if isinstance(payload.get("activeProjectFileRevision"), int)
             else None,
             "documentOpen": payload.get("documentOpen") if isinstance(payload.get("documentOpen"), bool) else True,
+            "activeTabId": payload.get("activeTabId") if isinstance(payload.get("activeTabId"), str) else None,
+            "capturedAt": payload.get("capturedAt") if isinstance(payload.get("capturedAt"), str) else None,
             "updatedAt": now,
         }
         atomic_write_json(self.autosave_dir / "current-test.json", record)

@@ -5,13 +5,13 @@ import { useProjectAutosaveResolutionController, type ProjectAutosaveResolution 
 import type { DraftAutosaveStatus } from "@/hooks/useProjectFileStatus";
 import { deleteStoredLogo, getStorageAutosave, listStoredLogos, listStoredTests, saveStoredLogo } from "@/lib/api";
 import type { AutosavedEditorSnapshot, createEditorAppPersistence, SavedTest } from "@/lib/editorAppPersistence";
-import { autosaveWithSessionOwner } from "@/lib/editorDocumentTabPersistence";
 import type { PersistedEditorDocumentTabsSession } from "@/lib/editorDocumentTabs";
 import {
   autosaveProjectFileIdentity,
   autosaveSnapshotFromSavedTest,
   autosaveWithoutProjectFile,
   mergedEditorStorageLogos,
+  recoverEditorDraft,
 } from "@/lib/editorStorageHydration";
 import { STARTER_LOGOS, markStarterLogosSeeded, normalizeLogoAssets, shouldSeedStarterLogos, type LogoAsset } from "@/lib/logoLibrary";
 import { fingerprintProjectDocument, parseProjectSavedDocumentSafely } from "@/lib/projectDocumentSerialization";
@@ -19,6 +19,8 @@ import { fingerprintProjectDocument, parseProjectSavedDocumentSafely } from "@/l
 type EditorAppPersistence = ReturnType<typeof createEditorAppPersistence>;
 
 interface UseEditorStorageHydrationControllerOptions {
+  attempt: number;
+  onStorageReadFailure: () => void;
   loadTabSession: () => Promise<PersistedEditorDocumentTabsSession | null>;
   activeProject: ProjectSummary | null;
   legacySavedTests: SavedTest[];
@@ -42,6 +44,8 @@ interface UseEditorStorageHydrationControllerOptions {
 }
 
 export function useEditorStorageHydrationController({
+  attempt,
+  onStorageReadFailure,
   loadTabSession,
   activeProject,
   legacySavedTests,
@@ -73,16 +77,21 @@ export function useEditorStorageHydrationController({
   });
 
   useInitialStorageHydrationController<SavedTest, LogoAsset, AutosavedEditorSnapshot>({
+    attempt,
+    onStorageReadFailure,
     loadDiskStorage: async () => {
+      const signal = AbortSignal.timeout(10000);
       const [testsResponse, autosaveResponse, logosResponse, session] = await Promise.all([
-        listStoredTests<unknown>(),
-        getStorageAutosave<unknown>(),
-        listStoredLogos<unknown>(),
+        listStoredTests<unknown>(signal),
+        getStorageAutosave<unknown>(signal),
+        listStoredLogos<unknown>(signal),
         loadTabSession(),
       ]);
+      const snapshot = persistence.normalizeEditorSnapshot(autosaveResponse.autosave);
+      if (autosaveResponse.autosave !== null && !snapshot) throw new Error("Invalid recovery draft");
       return {
         legacySavedTests: persistence.normalizeSavedTests(testsResponse.tests),
-        autosave: autosaveWithSessionOwner(persistence.normalizeEditorSnapshot(autosaveResponse.autosave), session),
+        autosave: recoverEditorDraft(snapshot, session),
         logos: normalizeLogoAssets(logosResponse.logos),
       };
     },

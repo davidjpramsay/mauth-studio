@@ -9,6 +9,7 @@ interface AutosaveSnapshotLike {
 
 interface UseDraftAutosaveControllerOptions<TAutosave extends AutosaveSnapshotLike> {
   storageHydrated: boolean;
+  diskBackupEnabled: boolean;
   editorDocumentOpen: boolean;
   activeProjectFilePath: string | null;
   activeProjectFileRevision: number | null;
@@ -23,7 +24,8 @@ interface UseDraftAutosaveControllerOptions<TAutosave extends AutosaveSnapshotLi
 }
 
 export function useDraftAutosaveController<TAutosave extends AutosaveSnapshotLike>(options: UseDraftAutosaveControllerOptions<TAutosave>) {
-  const { storageHydrated, editorDocumentOpen, activeProjectFilePath, activeProjectFileRevision, draftChangeKey } = options;
+  const { storageHydrated, diskBackupEnabled, editorDocumentOpen, activeProjectFilePath, activeProjectFileRevision, draftChangeKey } =
+    options;
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const failuresRef = useRef(0);
@@ -58,7 +60,7 @@ export function useDraftAutosaveController<TAutosave extends AutosaveSnapshotLik
   }, [storageHydrated]);
 
   useEffect(() => {
-    if (!storageHydrated) return;
+    if (!diskBackupEnabled) return;
     let cancelled = false;
     let retryTimer: number | undefined;
     const timeout = window.setTimeout(
@@ -91,5 +93,5 @@ export function useDraftAutosaveController<TAutosave extends AutosaveSnapshotLik
       window.clearTimeout(timeout);
       window.clearTimeout(retryTimer);
     };
-  }, [activeProjectFilePath, activeProjectFileRevision, draftChangeKey, editorDocumentOpen, storageHydrated, retry]);
+  }, [activeProjectFilePath, activeProjectFileRevision, draftChangeKey, editorDocumentOpen, diskBackupEnabled, retry]);
 }

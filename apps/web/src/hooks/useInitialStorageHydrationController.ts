@@ -7,6 +7,8 @@ import type { ProjectAutosaveResolution } from "@/hooks/useProjectAutosaveResolu
 import { hydrateInitialStorage, type DiskStoragePayload } from "@/lib/initialStorageHydration";
 
 interface UseInitialStorageHydrationControllerOptions<TLegacySavedTest, TLogo, TAutosave> {
+  attempt: number;
+  onStorageReadFailure: () => void;
   loadDiskStorage: () => Promise<DiskStoragePayload<TLegacySavedTest, TLogo, TAutosave>>;
   fallbackLegacySavedTests: TLegacySavedTest[];
   currentLogos: () => TLogo[];
@@ -52,5 +54,5 @@ export function useInitialStorageHydrationController<TLegacySavedTest, TLogo, TA
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [options.attempt]);
 }

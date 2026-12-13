@@ -5,6 +5,7 @@ import { printReadinessMessage, waitForPrintPreviewReady } from "@/lib/printRead
 import type { MauthDialogActions } from "@/hooks/useMauthDialogController";
 
 interface UsePrintControllerOptions {
+  enabled: boolean;
   resolvePrintTitle: () => string;
   setPrintPreviewMounted: (mounted: boolean) => void;
   documentKey: string;
@@ -13,6 +14,7 @@ interface UsePrintControllerOptions {
 }
 
 export function usePrintController({
+  enabled,
   resolvePrintTitle,
   setPrintPreviewMounted,
   documentKey,
@@ -41,7 +43,7 @@ export function usePrintController({
   }, [resolvePrintTitle]);
 
   const printDocument = useCallback(() => {
-    if (exportBusyRef?.current) return;
+    if (!enabled || exportBusyRef?.current) return;
     const requestId = ++printRequestRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -73,7 +75,7 @@ export function usePrintController({
         if (!retry || requestId !== printRequestRef.current) return;
       }
     })();
-  }, [finishPrint, setPrintDocumentTitle, setPrintPreviewMounted, exportBusyRef]);
+  }, [enabled, finishPrint, setPrintDocumentTitle, setPrintPreviewMounted, exportBusyRef]);
 
   useEffect(() => {
     return () => {
@@ -95,6 +97,7 @@ export function usePrintController({
   }, [printDocument]);
 
   useEffect(() => {
+    if (!enabled) return;
     const handleBeforePrint = () => {
       if (exportBusyRef?.current) return;
       setPrintDocumentTitle();
@@ -111,7 +114,7 @@ export function usePrintController({
       window.removeEventListener("beforeprint", handleBeforePrint);
       window.removeEventListener("afterprint", handleAfterPrint);
     };
-  }, [finishPrint, setPrintDocumentTitle, setPrintPreviewMounted, exportBusyRef]);
+  }, [enabled, finishPrint, setPrintDocumentTitle, setPrintPreviewMounted, exportBusyRef]);
 
   return printDocument;
 }

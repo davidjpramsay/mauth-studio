@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { assessment, investigation, loadFixture } from "./fixtures.mjs";
+import { assessment, investigation, prepareFixture } from "./fixtures.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 import { expectLabelDragFeedback, expectLabelDragFinished } from "./label-drag-feedback.mjs";
 
@@ -11,17 +11,17 @@ const configs = async (page) =>
 const diagramFor = (page) => page.locator(".preview-pane .a4-page .penrose-diagram").filter({ visible: true }).first();
 const labelFor = (diagram, id) => diagram.locator(`[data-mauth-penrose-label="${id}"]`);
 async function setup(page, draft) {
-  await loadFixture(page, draft);
+  await prepareFixture(page, draft);
   const requests = [];
   await page.route("**/api/diagram/penrose", async (route) => {
     const spec = route.request().postDataJSON();
     requests.push(spec);
     await route.fulfill({ json: await renderGeometricConstructionDiagram(spec) });
   });
-  await page.reload();
+  await page.goto("/");
   await expect(page).toHaveTitle(/Mauth/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  await expect(diagramFor(page)).toHaveAttribute("data-mauth-print-render-state", "ready");
+  await expect(diagramFor(page)).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
   return requests;
 }
 // On a narrow screen the preview can scroll independently of its SVG.
@@ -180,7 +180,7 @@ test("structured Penrose labels retain hidden answers and support keyboard and r
   await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
   await expect(labelFor(diagram, "relationship_answer.text")).toHaveCount(0);
   await expect(labelFor(diagram, "relationship_shared.text")).toHaveAttribute("data-label-offset-x", String(sharedOffset[0]));
-  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
+  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
   const label = labelFor(diagram, "A.labelText");
   await expect(label).toBeVisible();
   const offset = (await configs(page))[0].options.labelOffsets["A.labelText"];

@@ -413,6 +413,8 @@ def test_autosave_file_storage_round_trip(tmp_path, monkeypatch):
             ],
             "formattingConfig": {"id": "exam-booklet", "page": {"size": "A4"}},
             "activeProject": {"id": "local-project", "name": "Saved", "documentsPath": "/Folder B"},
+            "activeTabId": "draft:private-identifier",
+            "capturedAt": "2026-12-12T14:10:05.000Z",
             "activeProjectFilePath": "tests/demo.test.json",
             "activeProjectFileRevision": 7,
             "documentOpen": False,
@@ -433,6 +435,8 @@ def test_autosave_file_storage_round_trip(tmp_path, monkeypatch):
     assert load_response.json()["autosave"]["formattingConfig"]["id"] == "exam-booklet"
     assert load_response.json()["autosave"]["activeProjectFileRevision"] == 7
     assert load_response.json()["autosave"]["activeProject"]["documentsPath"] == "/Folder B"
+    assert load_response.json()["autosave"]["activeTabId"] == "draft:private-identifier"
+    assert load_response.json()["autosave"]["capturedAt"] == "2026-12-12T14:10:05.000Z"
     assert load_response.json()["autosave"]["documentOpen"] is False
 
 

@@ -46,6 +46,7 @@ export interface InitialStorageHydrationRuntime<TLegacySavedTest, TLogo, TAutosa
     conflict: TConflict | null;
   }) => void;
   setStorageHydrated: (hydrated: boolean) => void;
+  onStorageReadFailure?: () => void;
   setDraftAutosaveStatus: (status: InitialStorageHydrationDraftStatus) => void;
   setDraftAutosaveMessage: (message: string) => void;
   isCancelled?: () => boolean;
@@ -107,6 +108,7 @@ export async function hydrateInitialStorage<TLegacySavedTest, TLogo, TAutosave, 
           autosaveCleanFingerprint = resolvedAutosave.cleanFingerprint;
           autosaveConflict = resolvedAutosave.conflict;
         } catch {
+          if (cancelled(runtime)) return;
           projectFileUnavailable = true;
         }
       }
@@ -127,6 +129,8 @@ export async function hydrateInitialStorage<TLegacySavedTest, TLogo, TAutosave, 
       projectFileUnavailable ? "Saved file unavailable: recovered draft without overwriting it" : "Draft autosave ready",
     );
   } catch {
+    if (cancelled(runtime)) return;
+    runtime.onStorageReadFailure?.();
     if (!autosaveRestored) {
       const browserAutosave = recoverableAutosave ?? runtime.loadBrowserAutosave();
       if (browserAutosave) {

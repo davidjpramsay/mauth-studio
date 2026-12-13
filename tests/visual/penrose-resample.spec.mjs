@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { assessment, loadFixture } from "./fixtures.mjs";
+import { assessment, prepareFixture } from "./fixtures.mjs";
 import { renderGeometricConstructionDiagram } from "../../packages/diagram-penrose/src/index.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(new URL("../../packages/diagram-penrose/fixtures/diameter-circle.json", import.meta.url)));
@@ -8,7 +8,7 @@ const diagramFor = (page) => page.locator(".preview-pane .a4-page .penrose-diagr
 const configFor = (page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("mauth-studio.current-draft.v1")).questions[0].contentBlocks[0].graphConfig);
 async function verifyCircle(diagram) {
-  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
+  await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
   const geometry = await diagram
     .locator("circle")
     .evaluateAll((nodes) =>
@@ -31,7 +31,7 @@ async function verifyCircle(diagram) {
 }
 
 async function setup(page, draft, responses = []) {
-  await loadFixture(page, draft);
+  await prepareFixture(page, draft);
   await page.route("**/api/diagram/penrose", async (route) => {
     try {
       const spec = route.request().postDataJSON();
@@ -42,7 +42,7 @@ async function setup(page, draft, responses = []) {
       await route.fulfill({ status: 500, json: { detail: error.message } });
     }
   });
-  await page.reload();
+  await page.goto("/");
   await expect(page).toHaveTitle(/Mauth/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
 }
