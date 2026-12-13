@@ -30,7 +30,8 @@ for (const width of [1440, 900]) {
 
     async function checkColumns(root, phase) {
       const charts = root.locator('.a4-preview-stack .stats-chart-diagram[data-mauth-print-render-state="ready"]');
-      await expect(charts).toHaveCount(2);
+      // A cold preview loads Plotly on demand. Use the same bound as print preflight.
+      await expect(charts).toHaveCount(2, { timeout: 15_000 });
       for (const [index, chart] of (await charts.all()).entries()) {
         const probe = await chart.evaluate((element) => {
           const graph = element.querySelector(".js-plotly-plot");

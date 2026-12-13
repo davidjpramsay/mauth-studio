@@ -1,6 +1,6 @@
 # Mauth Roadmap
 
-Last reviewed: 8 September 2026. `docs/current-state.md` owns the live checkpoint; `docs/app-scan-and-direction.md` owns product direction.
+Last reviewed: 13 December 2026. `docs/current-state.md` owns the live checkpoint; `docs/app-scan-and-direction.md` owns product direction.
 
 ## Current Direction
 
@@ -13,9 +13,9 @@ Mauth is a standalone teacher app with optional local agent authoring. Human con
 - Multi-document tabs with independent history/state and explicit MCP `documentId` targeting.
 - Native PDF-style `.mauth` document icon with the Mauth M and a read-only Spacebar Quick Look summary.
 - Revision-safe document list/create/open/guarded-close plus snapshot, dry-run/apply, validation, comments, suggestions, presence, and events through one local bridge.
-- Bundled Codex/Claude MCP connector with one-time Help-menu setup and no copied token.
+- Bundled Codex/Claude MCP connector with one-time Help-menu setup and a read-only connection check.
 - Student/Solutions authoring with structured shared and solution-only answer layers across supported surfaces.
-- Browser-measured page totals and overflow evidence.
+- Browser-measured page totals, overflow evidence and native PDF export through MCP.
 - Bounded print preflight with Retry/Cancel, platform-specific page-image baselines, and real PDF regression output.
 - On-demand diagram engines and a versioned MCP action catalog with question-scoped summaries.
 - Focused composition boundaries and regression smokes for high-risk workflows.
@@ -23,7 +23,7 @@ Mauth is a standalone teacher app with optional local agent authoring. Human con
 
 ## Now
 
-1. Clean-machine verify public `0.1.5`, including Finder/Quick Look, tab recovery, connector setup, and update from `0.1.4`.
+1. Clean-machine verify public `0.1.6`, including Finder/Quick Look, tab recovery, connector setup, and update from `0.1.5`.
 2. Improve the next concrete teacher-facing manual-solution or authoring ergonomics gap.
 3. Keep active folder, tab, file, revision, autosave, and bridge state obvious.
 4. Add conservative measured-preview layout checks and explicit repair actions.

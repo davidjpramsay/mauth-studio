@@ -34,7 +34,7 @@ For assessment authoring, inspect the live document through the installed app's 
 ### Project Snapshot At A Glance
 
 - **Product:** local-first desktop mathematics assessment authoring, with optional external-agent authoring through the same structured action layer as the UI. macOS is the only distributed build today.
-- **Current release:** signed and notarized Apple Silicon alpha `v0.1.5`; the public DMG, ZIP updater artifact, metadata, blockmap, release notes, and GitHub Pages download page are published.
+- **Current release:** signed and notarized Apple Silicon alpha [v0.1.6](https://github.com/davidjpramsay/mauth-studio/releases/tag/v0.1.6); the public DMG, ZIP updater artifact, metadata, blockmap, release notes, and GitHub Pages download page are published.
 - **Normal use:** open **Mauth Studio.app**. It owns its local FastAPI sidecar and needs no open Terminal window.
 - **Startup:** the app shows a loading state immediately, waits on `/api/health`, then restores the draft and tabs before enabling editing. The packaged Python sidecar is an onedir bundle and does not extract itself on every launch.
 - **Development:** use `pnpm desktop:dev`; `pnpm macos:dev` remains an alias. React/CSS and API edits are watched, while Electron main-process and packaging edits require a restart.
@@ -56,6 +56,10 @@ worktree: clean at this checkpoint; assistant setup and 0.1.6 release review
 ```
 
 ### 13 December Release Review
+
+The guarded release published [0.1.6 Alpha](https://github.com/davidjpramsay/mauth-studio/releases/tag/v0.1.6) from `e959ac0`. Apple accepted both the app and DMG. The GitHub draft passed digest and size checks for the DMG, ZIP, ZIP blockmap and ZIP-only update metadata. The updater from the signed 0.1.5 archive detected 0.1.6 without downloading it. An ad-hoc local build without updater metadata needs a one-time replacement with the signed app.
+
+The full quality gate passed 1,052 tests. All 97 isolated renderer cases passed after waiting for the actual draft write after Undo and allowing the same readiness time for cold charts as print preflight. The 54 PDF fixtures contained 81 A4 pages. The signed build passed packaged setup, MCP authoring and PDF export, cold launch and running Finder open, simulated cloud retry, and a three-launch recovery test with same-title dirty tabs and an unreadable session. A clean second Mac, a complete in-place update and live Google Drive hydration remain unverified.
 
 A delayed startup test reproduced lost input when the cached draft was editable before recovery finished. The editor, preview sizing, document commands, MCP registration and backup writes now wait for both the active draft and open tabs. Finder requests remain queued across a retry. If local recovery fails, Retry rereads both sources; continuing without disk backup keeps the original recovery files untouched. A slow external revision comparison is separate and cannot block local backup indefinitely. A second launch test reproduced an interruption between independent backup writes. Recovery now compares capture times and keeps unsaved drafts attached to their original tab ids.
 
@@ -494,7 +498,7 @@ Choose the first item relevant to the next request:
 
 Use the 2 November publication checkpoint above for the latest source, local installation and release status. The teacher has authorised normal quit/install/reopen for this update, accepting loss of in-memory Undo; preserve all document contents, revisions, dirty state and saved files across installation. Never recreate missing Apple credentials or publish an ad-hoc build as a distribution release.
 
-1. Clean-Mac verify the public `0.1.5` DMG, Finder/Quick Look behavior, tab recovery, bundled connector setup, and an in-app update from `0.1.4`.
+1. Clean-Mac verify the public `0.1.6` DMG, Finder/Quick Look behavior, tab recovery, bundled connector setup, and an in-app update from `0.1.5`.
 2. Improve the next concrete manual-solution editing or completeness gap using structured solution data and focused tests.
 3. Add conservative measured-preview layout checks or repair actions without turning intentional answer spaces into generic automatic filler.
 4. Continue reducing `App.tsx` only at a coherent ownership boundary; existing persistence, Files, bridge, preview, navigation, header, overlay, drag, lifecycle, and inspector owners must not be duplicated.
@@ -662,7 +666,7 @@ Release-specific history is in `docs/releases/` and Git. Do not copy it back int
 
 ## Near-Term Work Queue
 
-1. Clean-machine and in-app-update verification for `0.1.5`.
+1. Clean-machine and in-app-update verification for `0.1.6`.
 2. Focused teacher-facing authoring and manual-solution ergonomics.
 3. Measured-preview overflow/readiness checks and explicit repair actions.
 4. External/cloud-folder availability and stale-autosave smoke coverage.

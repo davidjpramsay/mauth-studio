@@ -32,7 +32,7 @@ for (const width of [1440, 900]) {
     await loadFixture(page, draft);
     async function checkCharts(root) {
       const charts = root.locator('.stats-chart-diagram[data-mauth-print-render-state="ready"]').filter({ visible: true });
-      await expect(charts).toHaveCount(2);
+      await expect(charts).toHaveCount(2, { timeout: 15_000 });
       for (const chart of await charts.all()) {
         const frame = await chart.boundingBox();
         const label = await chart.locator('[data-mauth-label-text="$P(X=x)$"] svg').first().boundingBox();

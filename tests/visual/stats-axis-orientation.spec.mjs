@@ -42,7 +42,7 @@ for (const width of [1440, 900]) {
     await expect(page).toHaveTitle("Mauth Studio");
     await expect(page.locator(".vite-error-overlay")).toHaveCount(0);
     const preview = page.locator(".preview-pane .a4-preview-stack");
-    await expect(preview.locator('.stats-chart-diagram[data-mauth-print-render-state="ready"]')).toHaveCount(4);
+    await expect(preview.locator('.stats-chart-diagram[data-mauth-print-render-state="ready"]')).toHaveCount(4, { timeout: 15_000 });
     await page.getByRole("button", { name: /^Question 1\. Click/ }).dblclick();
     const content = page.getByRole("tab", { name: "Content", exact: true });
     if (await content.isVisible()) await content.click();
@@ -80,7 +80,7 @@ for (const width of [1440, 900]) {
 
     async function checkCharts(root, solutions = false) {
       const charts = root.locator('.stats-chart-diagram[data-mauth-print-render-state="ready"]');
-      await expect(charts).toHaveCount(4);
+      await expect(charts).toHaveCount(4, { timeout: 15_000 });
       await expect(charts.first().locator('[data-mauth-axis-label="x"][data-mauth-label-orientation="vertical"]')).toHaveCount(1);
       await expect(charts.first().locator('[data-mauth-axis-label="y"][data-mauth-label-orientation="horizontal"]')).toHaveCount(1);
       await expect(charts.nth(1).locator('[data-mauth-axis-label="y"][data-mauth-label-orientation="vertical"] mjx-container')).toHaveCount(

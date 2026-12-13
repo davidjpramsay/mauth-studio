@@ -1,6 +1,6 @@
 # App Scan And Direction
 
-Last reviewed: 31 July 2026. Read `docs/current-state.md` for the live checkpoint and `docs/architecture.md` for durable boundaries.
+Last reviewed: 13 December 2026. Read `docs/current-state.md` for the live checkpoint and `docs/architecture.md` for durable boundaries.
 
 ## Current Health
 
@@ -15,7 +15,9 @@ Mauth has a coherent standalone foundation:
 - browser-measured pagination/overflow evidence;
 - focused tests for storage, session conflicts, tabs, bridge actions, and diagram solutions.
 
-The current risk is no longer “can this become an app?” It is whether authoring, storage, preview, and agent workflows remain simple and predictable as features expand.
+The 0.1.6 review reproduced lost input during startup and a stale draft after an interrupted backup. Editing now waits for recovery, and a newer tab snapshot can restore the latest edit. Keep both backup files intact if either cannot be read. Document identity, not the current selection or a filename alone, controls delayed operations.
+
+The Help panel verifies the local connector against the current editor. Detection alone is not a connection. Keep preview, apply and validation separate, and allow normal editing with no assistant installed.
 
 ## Main Risks
 
@@ -25,6 +27,7 @@ The current risk is no longer “can this become an app?” It is whether author
 4. **Layout confidence:** structural validation cannot replace rendered Student and Solutions/Teacher checks.
 5. **Frontend concentration:** `App.tsx` remains a composition shell that should shrink only through coherent ownership extractions.
 6. **Alpha distribution:** clean-machine installation and updater behavior need continued real-world verification.
+7. **Build dependencies:** review Electron packaging advisories with each upgrade. Verify the final signed app and updater artifacts after changes to transitive dependencies.
 
 ## Direction
 
@@ -82,7 +85,7 @@ The app must remain complete without AI. External agents are first-class clients
 
 ### 5. Distribution
 
-- Clean-machine verify `0.1.5` and an in-app update from `0.1.4`.
+- Clean-machine verify `0.1.6` and an in-app update from `0.1.5`.
 - Keep website, README, release notes, app version, and public assets aligned.
 - Keep platform-neutral runtime paths, process launch, folder selection, storage contracts, and MCP discovery covered by local tests.
 - Add Windows next only when there is a dedicated native sidecar, connector launcher, installer, signing/update plan, and Windows test machine.

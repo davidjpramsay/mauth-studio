@@ -4,7 +4,7 @@ Mauth Studio works without AI. If you already use Codex, Claude Code or Claude D
 
 ## Install Mauth Studio
 
-1. [Download the signed Apple Silicon DMG](https://github.com/davidjpramsay/mauth-studio/releases/download/v0.1.5/Mauth-Studio-0.1.5-arm64.dmg).
+1. [Download the signed Apple Silicon DMG](https://github.com/davidjpramsay/mauth-studio/releases/download/v0.1.6/Mauth-Studio-0.1.6-arm64.dmg).
 2. Open the DMG and move **Mauth Studio** to Applications.
 3. Open Mauth Studio normally.
 
@@ -12,7 +12,7 @@ No source checkout, Python, Node.js, pnpm, or permanently open Terminal window i
 
 ## Connect An Agent Once
 
-Choose **Help > Set Up Codex or Claude...**. The updated setup window checks this Mac when you open it or select **Check again**. Pick the assistant you use.
+Choose **Help > Set Up Codex or Claude...**. The setup window checks this Mac when you open it or select **Check again**. Pick the assistant you use.
 
 | Status         | Next step                                                                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Choose **Help > Set Up Codex or Claude...**. The updated setup window checks thi
 
 The check covers user settings, not project-specific or managed overrides. On a standard Mac these are `~/.codex/config.toml` for Codex, `~/.claude.json` for Claude Code and **Settings > Developer > Edit Config** for Claude Desktop. Keep other entries intact when editing. For Claude Desktop, merge just `mauth` under `mcpServers`.
 
-**Using the public v0.1.5 build?** Its older setup panel lists the commands together. Copy the one for your assistant and run the connection test separately. The newer status checks are in the local development build.
+**Older setup panel?** Update to 0.1.6 or later for connection checks. If **Check for Updates** is disabled in a local development build, save your work, quit Mauth and replace the app with the signed download. Keeping the same location preserves the configured connector path.
 
 ## What The Connector Does
 

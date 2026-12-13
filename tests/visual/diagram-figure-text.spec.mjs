@@ -92,8 +92,11 @@ for (const width of [1440, 900]) {
     await expect(caption).toHaveValue("Figure $\\alpha$");
     await title.fill("");
     await expect(preview.locator(".test-diagram-figure").first().locator(".test-diagram-title")).toHaveCount(0);
+    const storedTitle = async () => (await readDraft(page)).questions[0].contentBlocks[0].columns[0][0].graphConfig.title ?? "";
+    await expect.poll(storedTitle).toBe("");
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(title).toHaveValue("Plot A: revised $x$");
+    await expect.poll(storedTitle).toBe("Plot A: revised $x$");
     const saved = await readDraft(page);
     expect(saved.questions[0].contentBlocks[0].columns[0][0].graphConfig.data).toMatchObject({ ...originalData, title: "" });
     async function checkFigures(root) {
