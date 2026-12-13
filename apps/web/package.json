@@ -15,7 +15,7 @@
     "@radix-ui/react-slot": "latest",
     "class-variance-authority": "latest",
     "clsx": "latest",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "jsxgraph": "1.12.2",
     "lucide-react": "latest",
     "mathjax-full": "3.2.2",
@@ -33,6 +33,6 @@
     "postcss": "latest",
     "tailwindcss": "^3.4.17",
     "typescript": "latest",
-    "vite": "latest"
+    "vite": "^8.4.2"
   }
 }

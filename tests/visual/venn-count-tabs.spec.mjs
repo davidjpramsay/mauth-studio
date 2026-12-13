@@ -4,6 +4,8 @@ import { renderGeometricConstructionDiagram } from "../../packages/diagram-penro
 
 for (const totalsSolutionOnly of [false, true]) {
   test(`three-set Venn uses clear curved total tabs with ${totalsSolutionOnly ? "answer" : "given"} totals`, async ({ page }, info) => {
+    // Centre the even-width SVG on whole pixels with the preview scrollbar gutter.
+    await page.setViewportSize({ width: 1441, height: 1000 });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const fixture = assessment(1);

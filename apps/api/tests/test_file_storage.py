@@ -412,6 +412,7 @@ def test_autosave_file_storage_round_trip(tmp_path, monkeypatch):
                 {"kind": "question", "id": "question-1"},
             ],
             "formattingConfig": {"id": "exam-booklet", "page": {"size": "A4"}},
+            "activeProject": {"id": "local-project", "name": "Saved", "documentsPath": "/Folder B"},
             "activeProjectFilePath": "tests/demo.test.json",
             "activeProjectFileRevision": 7,
             "documentOpen": False,
@@ -431,6 +432,7 @@ def test_autosave_file_storage_round_trip(tmp_path, monkeypatch):
     assert load_response.json()["autosave"]["documentFlow"][0]["kind"] == "sectionHeading"
     assert load_response.json()["autosave"]["formattingConfig"]["id"] == "exam-booklet"
     assert load_response.json()["autosave"]["activeProjectFileRevision"] == 7
+    assert load_response.json()["autosave"]["activeProject"]["documentsPath"] == "/Folder B"
     assert load_response.json()["autosave"]["documentOpen"] is False
 
 
@@ -575,9 +577,16 @@ def test_project_file_storage_revision_and_versions(tmp_path, monkeypatch):
     assert versions[0]["revision"] == 1
     assert versions[0]["content"] == "# Demo\n\nOriginal content\n"
 
+    stale_restore = client.post(
+        f"/api/storage/projects/{project_id}/versions/{versions[0]['id']}/restore",
+        params={"path": "tests/demo.mauth.md", "baseRevision": 1},
+        json={},
+    )
+    assert stale_restore.status_code == 409
+    assert stale_restore.json()["detail"]["current"]["revision"] == 2
     restore_response = client.post(
         f"/api/storage/projects/{project_id}/versions/{versions[0]['id']}/restore",
-        params={"path": "tests/demo.mauth.md"},
+        params={"path": "tests/demo.mauth.md", "baseRevision": 2},
         json={},
     )
     assert restore_response.status_code == 200

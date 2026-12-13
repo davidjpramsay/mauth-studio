@@ -297,7 +297,7 @@ function graph3dData(graphConfig?: GraphConfig | null) {
 function graph3dPoints(graphConfig?: GraphConfig | null): Graph3DPointEntry[] {
   const data = graph3dData(graphConfig);
   const rawPoints = Array.isArray(data.points) ? data.points : Array.isArray(data.vertices) ? data.vertices : [];
-  const points = rawPoints.flatMap((rawPoint): Graph3DPointEntry[] => {
+  return rawPoints.flatMap((rawPoint): Graph3DPointEntry[] => {
     const point = asRecord(rawPoint);
     if (!point) return [];
     const id = stringValue(point.id, stringValue(point.name));
@@ -321,11 +321,6 @@ function graph3dPoints(graphConfig?: GraphConfig | null): Graph3DPointEntry[] {
       },
     ];
   });
-  if (points.length) return points;
-  const hasAuthoredContent = ["segments", "edges", "dimensions", "dimensionLines", "faces", "solids", "surfaces"].some(
-    (key) => Array.isArray(data[key]) && data[key].length > 0,
-  );
-  return hasAuthoredContent ? [] : [{ id: "P", label: "P", coords: [2, 2, 2], show: true }];
 }
 
 function pointCoordsFromValue(value: unknown, pointMap: Map<string, Graph3DPointEntry>): Point3DCoords | null {

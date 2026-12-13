@@ -177,8 +177,9 @@ try {
     let failedBackups = 0;
     let backupRecovered = false;
     let blockedStartupFolderReads = 0;
-    await page.route("**/api/storage/projects/default", async (route) => {
+    await page.route("**/api/storage/projects/*/files/**/Recovered%20Work.mauth*", async (route) => {
       if (!coldStart || !unavailable) return route.continue();
+      assert(new URL(route.request().url()).searchParams.get("documentsPath"), "Legacy recovery must check its tab's owning folder");
       blockedStartupFolderReads++;
       return route.fulfill({
         status: 503,

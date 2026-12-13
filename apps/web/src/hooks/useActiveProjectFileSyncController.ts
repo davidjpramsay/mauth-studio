@@ -4,6 +4,7 @@ import { runActiveProjectFileSyncAttempt, type ActiveProjectFileSyncOutcome } fr
 
 interface UseActiveProjectFileSyncControllerOptions {
   storageHydrated: boolean;
+  projectKey?: string;
   activeProjectFilePath: string | null;
   fileOperationBusy: boolean;
   intervalMs: number;
@@ -14,6 +15,7 @@ interface UseActiveProjectFileSyncControllerOptions {
 
 export function useActiveProjectFileSyncController({
   storageHydrated,
+  projectKey,
   activeProjectFilePath,
   fileOperationBusy,
   intervalMs,
@@ -65,5 +67,5 @@ export function useActiveProjectFileSyncController({
       window.removeEventListener("focus", runSync);
       document.removeEventListener("visibilitychange", runSync);
     };
-  }, [activeProjectFilePath, intervalMs, storageHydrated]);
+  }, [activeProjectFilePath, projectKey, intervalMs, storageHydrated]);
 }

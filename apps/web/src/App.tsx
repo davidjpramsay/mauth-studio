@@ -9,6 +9,7 @@ import { NEW_TEST_TEMPLATES } from "@/components/new-document/NewTestDialog";
 import { AppHeaderWorkspace } from "@/components/shell/AppHeaderWorkspace";
 import { DocumentEditorWorkspaceBindings } from "@/components/shell/DocumentEditorWorkspaceBindings";
 import { AppOverlayWorkspace } from "@/components/shell/AppOverlayWorkspace";
+import { AgentSetupPanel } from "@/components/system/AgentSetupPanel";
 import { EmptyDocumentStart } from "@/components/shell/EmptyDocumentStart";
 import { useDocumentSessionController } from "@/hooks/useDocumentSessionController";
 import { useDesktopDocumentOpenController } from "@/hooks/useDesktopDocumentOpenController";
@@ -26,15 +27,7 @@ import { useLogoLibraryController } from "@/hooks/useLogoLibraryController";
 import { useNestedEditorDragController, useNestedEditorDragState } from "@/hooks/useNestedEditorDragController";
 import { useNewDocumentController } from "@/hooks/useNewDocumentController";
 import { useQuestionPageBreakDragController, useQuestionPageBreakDragState } from "@/hooks/useQuestionPageBreakDragController";
-import {
-  getDefaultProject,
-  getEditorSession,
-  listProjectFiles,
-  openDefaultProjectDocumentsFolder,
-  saveEditorSession,
-  saveProjectFile,
-  saveStorageAutosave,
-} from "@/lib/api";
+import { getDefaultProject, getEditorSession, listProjectFiles, saveEditorSession, saveProjectFile, saveStorageAutosave } from "@/lib/api";
 import { parseMauthDocumentActionProposal } from "@/lib/mauthActionProposal";
 import { useEditorProjectPersistenceController } from "@/hooks/useEditorProjectPersistenceController";
 import { useMauthDialogController } from "@/hooks/useMauthDialogController";
@@ -70,7 +63,6 @@ import {
 } from "@/lib/projectFiles";
 import { listMauthAgentDocuments, mauthAgentProjectFilePath, normalizeMauthAgentFolderPath } from "@/lib/mauthAgentDocuments";
 import { afterEditorStateSettles } from "@/lib/mauthAgentBridgeRetry";
-import { projectFilesUnavailableMessage } from "@/lib/projectFilesActions";
 import { defaultSavedTestName, printFileNameForDocument } from "@/lib/documentFileNaming";
 import {
   loadBrowserDocumentTabsSession,
@@ -351,14 +343,22 @@ export default function App() {
   );
   const [newTestDialogOpen, setNewTestDialogOpen] = useState(false);
   const [systemStatusPanelOpen, setSystemStatusPanelOpen] = useState(false);
+  const [agentSetupOpen, setAgentSetupOpen] = useState(false);
+  const openAgentSetup = useCallback(() => {
+    setSystemStatusPanelOpen(false);
+    setAgentSetupOpen(true);
+  }, []);
   useEffect(() => {
-    const removeAgentSetupListener = window.mauthDesktop?.onOpenAgentSetup(() => setSystemStatusPanelOpen(true));
-    const removeSystemStatusListener = window.mauthDesktop?.onOpenSystemStatus(() => setSystemStatusPanelOpen(true));
+    const removeAgentSetupListener = window.mauthDesktop?.onOpenAgentSetup(openAgentSetup);
+    const removeSystemStatusListener = window.mauthDesktop?.onOpenSystemStatus(() => {
+      setAgentSetupOpen(false);
+      setSystemStatusPanelOpen(true);
+    });
     return () => {
       removeAgentSetupListener?.();
       removeSystemStatusListener?.();
     };
-  }, []);
+  }, [openAgentSetup]);
   const solutionModeController = useSolutionModeController(frontMatter);
   const {
     setShowSolutions,
@@ -482,7 +482,19 @@ export default function App() {
     return printFileNameForDocument(frontMatterRef.current, activeFileName, showSolutionsRef.current);
   }, [activeProjectFilePathRef, frontMatterRef, showSolutionsRef]);
 
+  const startupSession = useRef<Promise<PersistedEditorDocumentTabsSession | null> | null>(null);
+  const loadTabSession = useCallback(() => {
+    startupSession.current ??= getEditorSession<PersistedEditorDocumentTabsSession>()
+      .then(
+        (response) =>
+          normalizePersistedEditorDocumentTabsSession(response.session, normalizeDocumentTabDocument) ??
+          loadBrowserDocumentTabsSession(normalizeDocumentTabDocument),
+      )
+      .catch(() => loadBrowserDocumentTabsSession(normalizeDocumentTabDocument));
+    return startupSession.current;
+  }, []);
   useEditorStorageHydrationController({
+    loadTabSession,
     activeProject,
     legacySavedTests,
     logosRef,
@@ -491,7 +503,8 @@ export default function App() {
     replaceLogoLibrary,
     restoreAutosave: ({ snapshot, project, cleanFingerprint, conflict }) => {
       restoreEditorSnapshot(snapshot);
-      if (project) setActiveProject(project);
+      const owner = project ?? snapshot.activeProject;
+      if (owner) setActiveProject(owner);
       setActiveProjectFileState(snapshot.activeProjectFilePath ?? null, snapshot.activeProjectFileRevision ?? null);
       setProjectSaveConflict(conflict);
       updateLastProjectSaveFingerprint(cleanFingerprint);
@@ -586,7 +599,7 @@ export default function App() {
         updatedAt: new Date().toISOString(),
       };
     },
-    restoreTab: async (tab) => {
+    restoreTab: (tab) => {
       setEditorDocument(tab.document);
       setEditorDocumentOpenState(true);
       setActiveProjectFileState(tab.filePath, tab.revision);
@@ -599,26 +612,17 @@ export default function App() {
       setActiveRailItemId(tab.navigation.activeRailItemId);
       clearEditorTransientState();
 
-      const targetDocumentsPath = tab.project?.documentsPath?.replace(/\/+$/g, "");
-      const currentDocumentsPath = activeProject?.documentsPath?.replace(/\/+$/g, "");
-      if (tab.project) setActiveProject(tab.project);
-      try {
-        if (tab.project && targetDocumentsPath && targetDocumentsPath !== currentDocumentsPath) {
-          const project = await openDefaultProjectDocumentsFolder(targetDocumentsPath);
-          const filesResponse = await listProjectFiles(project);
-          setActiveProject(project);
-          setProjectFiles(filesResponse.files);
-          setProjectFilesStatus("ready");
-          setProjectFilesMessage("");
-        } else if (tab.project && tab.project.id !== activeProject?.id) {
-          const filesResponse = await listProjectFiles(tab.project);
-          setProjectFiles(filesResponse.files);
-          setProjectFilesStatus("ready");
-          setProjectFilesMessage("");
+      // File sync uses the owning folder, and the Files drawer lists it on
+      // demand. Switching a tab must not block on or change the default folder.
+      if (tab.project) {
+        if (tab.project.id !== activeProject?.id || tab.project.documentsPath !== activeProject?.documentsPath) {
+          setProjectFiles([]);
         }
-      } catch (error) {
-        setProjectFilesStatus("error");
-        setProjectFilesMessage(projectFilesUnavailableMessage(error));
+        setActiveProject(tab.project);
+      }
+      if (!fileOperationBusy) {
+        setProjectFilesStatus("idle");
+        setProjectFilesMessage("");
       }
     },
   });
@@ -643,13 +647,7 @@ export default function App() {
     if (!storageHydrated || documentTabsHydrated) return;
     let cancelled = false;
 
-    void getEditorSession<PersistedEditorDocumentTabsSession>()
-      .then(
-        (response) =>
-          normalizePersistedEditorDocumentTabsSession(response.session, normalizeDocumentTabDocument) ??
-          loadBrowserDocumentTabsSession(normalizeDocumentTabDocument),
-      )
-      .catch(() => loadBrowserDocumentTabsSession(normalizeDocumentTabDocument))
+    void loadTabSession()
       .then(async (session) => {
         if (cancelled) return;
         const currentFilePath = activeProjectFilePathRef.current;
@@ -662,6 +660,7 @@ export default function App() {
         const currentTab = editorDocumentOpenRef.current ? captureCurrentDocumentTab(currentTabId) : null;
         await replaceDocumentTabsFromPersistence(session ?? { activeTabId: null, tabs: [] }, currentTab);
         if (cancelled) return;
+        startupSession.current = null;
         setDocumentTabsHydrated(true);
       })
       .catch(() => {
@@ -678,6 +677,7 @@ export default function App() {
     captureCurrentDocumentTab,
     documentTabsHydrated,
     editorDocumentOpenRef,
+    loadTabSession,
     replaceDocumentTabsFromPersistence,
     storageHydrated,
   ]);
@@ -728,7 +728,7 @@ export default function App() {
               saveStatus: sessionBackupUnavailable ? "unavailable" : headerStorageStatus,
               statusMessage: sessionBackupUnavailable ? "Open-tab disk backup unavailable; retrying" : headerFileStatusMessage,
               statusTitle: sessionBackupUnavailable
-                ? "Open tabs are retained in the browser backup. Disk backup will retry automatically."
+                ? "Disk backup will retry automatically. Save your work before closing Mauth."
                 : headerFileStatusTitle,
               dirty: hasUnsavedProjectChanges || hasUnsavedDraftChanges,
             }
@@ -749,10 +749,10 @@ export default function App() {
     ],
   );
   useUnsavedChangesBeforeUnloadController({
-    editorDocumentOpen: visibleDocumentTabs.length > 0,
+    editorDocumentOpen: editorDocumentOpen || visibleDocumentTabs.length > 0,
     fileOperationBusy,
-    hasUnsavedProjectChanges: visibleDocumentTabs.some((tab) => tab.filePath !== null && tab.dirty),
-    hasUnsavedDraftChanges: visibleDocumentTabs.some((tab) => tab.filePath === null && tab.dirty),
+    hasUnsavedProjectChanges: hasUnsavedProjectChanges || visibleDocumentTabs.some((tab) => tab.filePath !== null && tab.dirty),
+    hasUnsavedDraftChanges: hasUnsavedDraftChanges || visibleDocumentTabs.some((tab) => tab.filePath === null && tab.dirty),
   });
   const editorSelectionController = useEditorSelectionController<
     QuestionBlock,
@@ -1115,6 +1115,7 @@ export default function App() {
     currentDocument: currentEditorDocument,
     createClosedSnapshot: () => ({
       ...currentDraftSnapshotForStorage(),
+      activeProject: undefined,
       activeProjectFilePath: undefined,
       activeProjectFileRevision: undefined,
       documentOpen: false,
@@ -1213,6 +1214,7 @@ export default function App() {
     setFileManagerOpen(false);
   });
   const confirmActiveDocumentTabClose = useStableEvent(confirmCurrentDocumentClose);
+  const saveActiveDocumentFile = useStableEvent(writeCurrentTestProjectFile);
 
   async function openProjectFileInTab(filePath: string, throwErrors = false) {
     const openTab = documentTabsController.tabForFile(activeProject, filePath);
@@ -1224,7 +1226,9 @@ export default function App() {
   }
 
   async function removeDocumentTabWithoutPrompt(tabId: string) {
+    const closingActive = documentTabsController.activeTabIdRef.current === tabId;
     const nextTabId = documentTabsController.removeTab(tabId);
+    if (!closingActive) return;
     if (nextTabId) {
       await activateDocumentTab(nextTabId);
       return;
@@ -1235,11 +1239,15 @@ export default function App() {
 
   async function closeDocumentTab(tabId: string) {
     if (tabId !== documentTabsController.activeTabIdRef.current) {
+      const target = documentTabsController.tabsRef.current.find((tab) => tab.id === tabId);
+      if (!target || fileOperationBusy) return;
+      if (!target.dirty) return removeDocumentTabWithoutPrompt(tabId);
       await activateDocumentTab(tabId);
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+      await afterEditorStateSettles();
     }
+    if (documentTabsController.activeTabIdRef.current !== tabId) return;
     if (!(await confirmActiveDocumentTabClose())) return;
-
+    if (documentTabsController.activeTabIdRef.current !== tabId) return;
     await removeDocumentTabWithoutPrompt(tabId);
   }
 
@@ -1267,6 +1275,13 @@ export default function App() {
   useEffect(() => window.mauthDesktop?.onCloseActiveDocument(handleDesktopCloseActiveDocument), [handleDesktopCloseActiveDocument]);
 
   const projectFileManagementController = useEditorProjectFileManagementController({
+    currentRestoreContext: useStableEvent(() => ({
+      tabId: documentTabsController.activeTabIdRef.current,
+      folder: activeProject?.documentsPath ?? activeProject?.id,
+      filePath: activeProjectFilePathRef.current,
+      revision: activeProjectFileRevisionRef.current,
+      fingerprint: currentEditorDocumentFingerprint(),
+    })),
     onFileOperation: useStableEvent((operation) => {
       documentTabsController.reconcileFileOperation(operation);
       const activeTab = documentTabsController.tabsRef.current.find((tab) => tab.id === documentTabsController.activeTabIdRef.current);
@@ -1341,7 +1356,9 @@ export default function App() {
           body: listMauthAgentDocuments({
             project,
             files: filesResponse.files,
-            openDocuments: currentAgentOpenDocuments(),
+            openDocuments: currentDocumentTabsSnapshot()
+              .filter((tab) => (tab.project?.documentsPath ?? tab.project?.id) === (project.documentsPath ?? project.id))
+              .map((tab) => agentDocumentTabSummary(tab, documentTabsController.activeTabIdRef.current)),
             folderPath,
             recursive,
           }),
@@ -1508,10 +1525,16 @@ export default function App() {
       if (!targetId) return agentLifecycleError(404, "DOCUMENT_NOT_FOUND", "There is no open Mauth document to close.");
       let target = currentDocumentTabsSnapshot().find((tab) => tab.id === targetId);
       if (!target) return agentLifecycleError(404, "DOCUMENT_NOT_FOUND", `Open document tab not found: ${targetId}`);
-      if (target.id !== documentTabsController.activeTabIdRef.current) {
+      if (fileOperationBusy) return agentLifecycleError(409, "DOCUMENT_CHANGED", "Wait for the file operation to finish, then retry.");
+      // Only saving needs the live editor. Refusing a dirty close or closing
+      // a clean background document must not change the teacher's selection.
+      if (target.dirty && target.filePath && policy === "save" && target.id !== documentTabsController.activeTabIdRef.current) {
         await activateDocumentTab(target.id);
         await afterEditorStateSettles();
-        target = currentDocumentTabsSnapshot().find((tab) => tab.id === targetId) ?? target;
+        target = currentDocumentTabsSnapshot().find((tab) => tab.id === targetId);
+        if (!target || documentTabsController.activeTabIdRef.current !== targetId) {
+          return agentLifecycleError(409, "DOCUMENT_CHANGED", "The active tab changed. Check the open documents and retry.");
+        }
       }
       if (target.dirty && policy === "require-clean") {
         return agentLifecycleError(409, "UNSAVED_CHANGES", "The document has unsaved changes; use policy save or discard explicitly.", {
@@ -1529,7 +1552,16 @@ export default function App() {
           );
         }
         try {
-          await writeCurrentTestProjectFile(target.filePath, target.title);
+          const fingerprint = currentEditorDocumentFingerprint();
+          await saveActiveDocumentFile(target.filePath, target.title);
+          if (
+            documentTabsController.activeTabIdRef.current !== targetId ||
+            activeProjectFilePathRef.current !== target.filePath ||
+            lastProjectSaveFingerprintRef.current !== fingerprint ||
+            currentEditorDocumentFingerprint() !== fingerprint
+          ) {
+            return agentLifecycleError(409, "DOCUMENT_CHANGED", "The document changed while saving. The tab has not been closed.");
+          }
         } catch (error) {
           return agentLifecycleError(409, "SAVE_CONFLICT", error instanceof Error ? error.message : "The document could not be saved.", {
             documentId: target.id,
@@ -1553,7 +1585,7 @@ export default function App() {
   };
 
   useEditorAgentBridgeController({
-    enabled: storageHydrated,
+    enabled: storageHydrated && documentTabsHydrated,
     activeProject,
     activeProjectFilePathRef,
     activeProjectFileRevisionRef,
@@ -1816,6 +1848,7 @@ export default function App() {
           ...systemStatusController,
           open: systemStatusPanelOpen,
           setOpen: setSystemStatusPanelOpen,
+          onOpenAgentSetup: window.mauthDesktop ? openAgentSetup : undefined,
           activeProject,
           editorDocumentOpen,
           currentFileName: currentProjectFileName,
@@ -1847,6 +1880,7 @@ export default function App() {
           },
         }}
       />
+      {agentSetupOpen ? <AgentSetupPanel onClose={() => setAgentSetupOpen(false)} /> : null}
     </>
   );
 }

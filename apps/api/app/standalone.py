@@ -34,6 +34,9 @@ def _watch_parent(parent_pid: int) -> None:
         try:
             os.kill(parent_pid, 0)
         except ProcessLookupError:
+            from app.api.agent import disconnect_browser_editors
+
+            disconnect_browser_editors()
             os.kill(os.getpid(), signal.SIGTERM)
             return
         except PermissionError:

@@ -261,7 +261,7 @@ export function getDocumentSaveTarget(path: string) {
 
 function projectResource(project: ProjectTarget, resource: string) {
   const id = typeof project === "string" ? project : project.id;
-  const path = `/api/storage/projects/${encodeURIComponent(id)}/${resource}`;
+  const path = `/api/storage/projects/${encodeURIComponent(id)}${resource ? "/" + resource : ""}`;
   if (typeof project === "string" || !project.documentsPath) return path;
   return `${path}${resource.includes("?") ? "&" : "?"}documentsPath=${encodeURIComponent(project.documentsPath)}`;
 }
@@ -281,8 +281,8 @@ export function createProject(project: Partial<ProjectSummary> & { name: string 
   return postJson<ProjectSummary>("/api/storage/projects", project);
 }
 
-export function updateProject(projectId: string, project: Partial<ProjectSummary>) {
-  return putJson<ProjectSummary>(`/api/storage/projects/${encodeURIComponent(projectId)}`, project);
+export function updateProject(target: ProjectTarget, project: Partial<ProjectSummary>) {
+  return putJson<ProjectSummary>(projectResource(target, ""), project);
 }
 
 export function deleteProject(projectId: string) {
@@ -348,11 +348,9 @@ export function listProjectFileVersions(project: ProjectTarget, filePath: string
   return getJson<{ versions: ProjectFileVersion[] }>(projectResource(project, `versions?path=${encodeURIComponent(filePath)}`));
 }
 
-export function restoreProjectFileVersion(project: ProjectTarget, filePath: string, versionId: string) {
-  return postJson<ProjectFileDocument>(
-    projectResource(project, `versions/${encodeURIComponent(versionId)}/restore?path=${encodeURIComponent(filePath)}`),
-    {},
-  );
+export function restoreProjectFileVersion(project: ProjectTarget, filePath: string, versionId: string, baseRevision: number) {
+  const query = new URLSearchParams({ path: filePath, baseRevision: String(baseRevision) });
+  return postJson<ProjectFileDocument>(projectResource(project, `versions/${encodeURIComponent(versionId)}/restore?${query}`), {});
 }
 
 export async function renderPenroseDiagram(spec: DiagramSpec, signal?: AbortSignal) {

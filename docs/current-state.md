@@ -1,6 +1,6 @@
 # Current State And Handoff
 
-Last reviewed: 3 November 2026.
+Last reviewed: 13 December 2026.
 
 This is the resumable checkpoint for a new developer or model. Git, tests, and a fresh runtime check override this document if they disagree.
 
@@ -40,7 +40,7 @@ For assessment authoring, inspect the live document through the installed app's 
 - **Development:** use `pnpm desktop:dev`; `pnpm macos:dev` remains an alias. React/CSS and API edits are watched, while Electron main-process and packaging edits require a restart.
 - **Documents:** visible `.mauth` files live in the selected folder. Shared state and recovery live under `~/Library/Application Support/Mauth Studio/storage`.
 - **Tabs:** several documents can be open with independent history, dirty state, revision, autosave, drag-to-reorder, Command-W close-first behavior, and explicit agent `documentId` targeting.
-- **Agent setup:** **Help > Set Up Codex or Claude...** provides one-time client configuration for the connector bundled inside the app. No setup prompt or token copying is required.
+- **Agent setup:** **Help > Set Up Codex or Claude...** checks for Codex, Claude Code and Claude Desktop on demand. Only a matching user registration and a successful read-only check through the bundled connector to this editor qualify as **Ready**.
 - **Finder:** `.mauth` uses a dedicated portrait document icon with the large Mauth M and has a read-only native Spacebar Quick Look summary.
 - **Solutions:** manual structured solution layers exist for text, choices, tables, graph functions/features, supported 2D/3D/Plotly/image/Penrose elements, and paired whole-diagram copies.
 - **Current public limitation:** Apple Silicon only; Mauth remains alpha software.
@@ -50,10 +50,22 @@ For assessment authoring, inspect the live document through the installed app's 
 ```text
 branch: CURRENT
 baseline commit: HEAD
-App.tsx: 1852 lines
+App.tsx: 1886 lines
 SelectionInspector.tsx: 153 lines after the focused basic-block, diagram-router, renderer-specific settings extractions, explicit Solutions-mode binding, Investigation diagram selection support, pane-local responsive ownership, Content return action, and actionable empty state
-worktree: clean at this checkpoint; native MCP PDF export/retrieval and preserved teacher documents are verified
+worktree: clean at this checkpoint; assistant setup and 0.1.6 release review
 ```
+
+### 13 December Release Review
+
+Tab identity is independent of the file path after Save As. Duplicate filenames carry a folder cue. Each recovery draft remembers its owning project; switching tabs no longer waits for a cloud-folder change. Disk recovery continues when browser storage is full. Save, close and version restore guard against delayed replies and changes to the active document. A desktop quit checks background drafts too. The bridge waits for tab hydration and drops requests that expired before delivery.
+
+The review also covers missing status fields, the Marks field at small widths, real starter points and dimension endpoints in 3D, postponing and retrying updates, and release asset verification. Run `pnpm check`, the isolated browser suite and the two packaged smokes before distributing. See [storage](storage.md), [agent bridge](agent-bridge.md), [release process](macos-release.md) and [release notes](releases/v0.1.6.md). Historical checkpoints below describe the app at their own dates, not the current release.
+
+### 13 December Assistant Setup
+
+The Help menu now opens a dedicated, dismissible setup panel. System Status links to the same panel. Detection reads user MCP settings in a short-lived helper and never runs a configured command. A matching registration checks the app's own connector via MCP tool discovery and the new read-only `mauth://connection/editor` resource. This authenticated round trip needs no open document and leaves the 20 authoring tools unchanged. Only verified assistants offer a copyable example. See [teacher setup](agent-local-setup.md), [architecture](architecture.md) and [Mac verification](macos-release.md).
+
+The hardened local 0.1.6 build was installed under `~/Applications`. Its executable and resource files matched the build. Playwright exercised the installed Help menu using the existing Codex registration and an isolated empty Mauth profile. The real Codex CLI also registered the exact setup command in a throwaway home; the installed app verified the new entry. Separate temporary settings covered missing registration, stale paths, absent assistants, a dropped reply, retry, closing during a pending check and both Claude clients with stand-in executables. An additional disposable installation without the launcher reported **Not ready** and was removed. The installed doctor, document listing, preview, validation-only apply and validation passed; the fixture's dirty recovery survived setup unchanged. Copy requests were captured without touching the Mac clipboard. Teacher recovery files were byte-identical before and after testing; no real user client settings were changed. No live Claude account, model call, chat-specific tool access or public update was tested. That local checkpoint was not a public release.
 
 ### 3 November MCP PDF Export
 
@@ -313,7 +325,7 @@ Polygonal 3D diagrams can opt into `data.hiddenEdges: "auto"` through Settings o
 
 Full `pnpm check`, four focused geometry/action tests, four browser rotation/print/image regressions and the existing 3D smoke pass. The local hardened build and installation pass, all 22 installed web files matched the checked renderer build byte for byte at installation, and the running app has reopened AFTER HOURS cleanly with 23 checked items and no validation errors or warnings. Both refreshed PDF copies have 11 inspected A4 pages, with zero student ticks and 48 solution ticks; previous exports are preserved. The source Browser plugin is unavailable, so the repository's isolated Playwright workflow provides rendered evidence. The final settings-action fix also preserves the mode when one action edits or renames a point; its regression and full gate pass, and it is included in the subsequent label-dragging app installation. Native pointer verification remains limited by the automation issue described above.
 
-The installer exposed a legacy-migration bug: it treated a missing `workspace.json` as absent shared state, although external-folder users can have populated shared state without that file. It reimported an older folder selection and recovery draft during this update. The exact showcase file content and all eight prior version snapshots were preserved; the reopened file index reports revision 1. The old recovered draft remains inactive, and AFTER HOURS is the active local document. The installer now skips legacy migration whenever shared state is populated; isolated checks exercise the actual migration block and confirm current draft bytes remain unchanged, while fresh/empty targets still migrate. No release was published.
+The installer exposed a legacy-migration bug: it treated a missing `workspace.json` as absent shared state, although external-folder users can have populated shared state without that file. It reimported an older folder selection and recovery draft during this update. The exact showcase file content and all eight prior version snapshots were preserved; the reopened file index reports revision 1. The old recovered draft remains inactive, and AFTER HOURS is the active local document. The installer now skips legacy migration whenever shared state is populated; isolated checks exercise the actual migration block and confirm current draft bytes remain unchanged, while fresh/empty targets still migrate. That local checkpoint was not a public release.
 
 ### 20 October Aligned Solution Row Marks
 
@@ -325,7 +337,7 @@ Standard-test conditions panels now have square corners, including flat ends on 
 
 The local hardened app build and installation passed; the installed app and MCP use this renderer. Year 11 Methods Test 4 now has an ACC master at revision 14 and a Cornerstone copy at revision 2, both clean with 8 questions, 50 marks, 18 checked items and zero validation errors/warnings. The derivative-sketch question was removed; section times are 32 minutes Resource Free and 18 minutes Resource Assumed. The scanned teacher corrections are applied: lowercase constants, a colon, an alternative second-derivative test, exact grid bounds, separate sketch-marking lines, less space in Question 6, bold speed wording, and a five-mark maximum-area question replacing first principles. Question 8 retains its endpoint check and replaces the formal limit with a short decreasing-function justification. The versions have identical content and differ only in school branding. Fresh Student and Solutions print-renderer PDFs each have 11 A4 pages, Solutions has exactly 50 visible ticks, Student has none, and all four PDFs pass qpdf. All pages were reviewed; question pages are pixel-identical across the two brands. Independent symbolic checks confirm the new maximum garden area of 200 square metres and the Question 8 endpoint maximum of 1445 at 100 chips. Printing holds ACC and Cornerstone subfolders with both PDF copies, the ACC master remains in its assessment folder, the Cornerstone editable document is in its Printing subfolder, and prior PDFs and the teacher scan are preserved.
 
-Google Drive initially left the assessment and hidden index dataless. A normal app restart stalled on an orphaned helper; after that helper was terminated and Drive relaunched, both files downloaded and the original assessment matched the preserved draft exactly. Native file panels remained disabled and native screenshots stale in this automation session, so do not claim successful native PDF-dialog export: final PDFs were exported through the same source print renderer in an isolated Chromium run from the actual saved ACC file, with mocked APIs that cannot edit teacher storage. The Browser plugin was unavailable; regular Playwright provided the rendering and baseline checks. A local recovery copy remains under `~/Documents/Mauth/Year 11 Methods Test 4`; detailed transient evidence is under `/tmp/mauth-row-marks-20261020`. No release was published.
+Google Drive initially left the assessment and hidden index dataless. A normal app restart stalled on an orphaned helper; after that helper was terminated and Drive relaunched, both files downloaded and the original assessment matched the preserved draft exactly. Native file panels remained disabled and native screenshots stale in this automation session, so do not claim successful native PDF-dialog export: final PDFs were exported through the same source print renderer in an isolated Chromium run from the actual saved ACC file, with mocked APIs that cannot edit teacher storage. The Browser plugin was unavailable; regular Playwright provided the rendering and baseline checks. A local recovery copy remains under `~/Documents/Mauth/Year 11 Methods Test 4`; detailed transient evidence is under `/tmp/mauth-row-marks-20261020`. That local checkpoint was not a public release.
 
 ### 16 October Source And Installed-App Comparison
 
@@ -591,15 +603,16 @@ AI drafts -> teacher edits -> structured solution data -> preview/print
 
 ## Current Verification Baseline
 
-Latest full gate on 2 November 2026:
+Latest full gate on 13 December 2026:
 
 ```text
 formatting and lint: passed
-API: 138 passed
-web/actions: 750 passed
+API: 144 passed
+web/actions: 757 passed
 document lifecycle: 17 passed
-Plotly: 11 passed
-launcher: 84 passed (desktop, connector, and CI contract)
+Plotly: 13 passed
+Penrose: 6 passed
+launcher: 94 passed (desktop, connector, and CI contract)
 native Quick Look: 5 passed
 TypeScript and Vite production build: passed
 ```

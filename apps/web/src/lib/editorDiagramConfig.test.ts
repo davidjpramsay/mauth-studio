@@ -52,6 +52,13 @@ test("diagramTypePatch resets stale non-coordinate diagram state when switching 
   } as GraphConfig);
 
   assert.equal(patch.type, "graph3d");
+  assert.deepEqual(patch.data?.points, [
+    { id: "O", coords: [0, 0, 0] },
+    { id: "A", coords: [3, 0, 0] },
+    { id: "B", coords: [0, 0, 3] },
+  ]);
+  assert.deepEqual(withGraphDefaults({ type: "graph3d", data: { points: [] } }).data?.points, []);
+  assert.equal(withGraphDefaults({ type: "graph3d" }).data?.points, undefined);
   assert.equal(patch.functions?.length, 0);
   assert.equal(patch.features?.length, 0);
 });

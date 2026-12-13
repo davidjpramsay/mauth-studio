@@ -44,6 +44,7 @@ test("ship preflight accepts clean current main and a resumable matching draft",
 });
 
 test("ship preflight rejects unsafe or ambiguous release state", () => {
+  assert.deepEqual(macShipPreflightProblems({ ...ready, buildCommit: "other" }), ["HEAD changed during the release build"]);
   const problems = macShipPreflightProblems({
     ...ready,
     version: "alpha",
@@ -62,6 +63,7 @@ test("ship preflight rejects unsafe or ambiguous release state", () => {
 test("remote asset verification checks required names, sizes, digests, and extras", () => {
   const local = [{ name: "Mauth.zip", size: 100, sha256: "abc" }];
   assert.deepEqual(remoteReleaseAssetProblems(local, [{ name: "Mauth.zip", size: 100, digest: "sha256:abc" }]), []);
+  assert.deepEqual(remoteReleaseAssetProblems(local, [{ name: "Mauth.zip", size: 100 }]), ["missing digest for Mauth.zip"]);
   assert.deepEqual(
     remoteReleaseAssetProblems(local, [
       { name: "Mauth.zip", size: 99, digest: "sha256:def" },

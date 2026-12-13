@@ -6,6 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod/v4";
 
 import { asStructuredBody, createMauthBridgeRequest } from "./mauth-agent-http.mjs";
+import { resolveMauthRuntime } from "./mauth-runtime.mjs";
 import { actionSchema, actionCatalog, ACTION_CATALOG_URI, projectSnapshot } from "./mauth-action-contract.mjs";
 import { DIAGRAM_FEATURES, DIAGRAM_PURPOSES, DIAGRAM_RELATIONSHIPS } from "../packages/shared/src/diagramCapabilities.ts";
 import { DIAGRAM_TOOLS, DIAGRAM_TOOLS_URI, diagramToolGuide } from "../packages/shared/src/diagramTools.ts";
@@ -95,6 +96,25 @@ const server = new McpServer({
   name: "mauth-local-agent-bridge",
   version: CONNECTOR_VERSION,
 });
+
+async function checkEditorConnection() {
+  const runtime = resolveMauthRuntime();
+  if (process.env.MAUTH_CHECK_API_ORIGIN && (runtime.apiUrl !== process.env.MAUTH_CHECK_API_ORIGIN || !runtime.agentToken)) {
+    return { success: false };
+  }
+  const request = createMauthBridgeRequest({ resolveRuntime: () => runtime });
+  const reply = await request("/api/agent/current/connection", { signal: AbortSignal.timeout(4_000), redirect: "error" });
+  return { success: reply.httpStatus === 200 && reply.success === true && reply.editor === "mauth-studio" };
+}
+
+server.registerResource(
+  "mauth-editor-connection",
+  "mauth://connection/editor",
+  { mimeType: "application/json", description: "Check the live editor without reading or changing any document." },
+  async (uri) => ({
+    contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(await checkEditorConnection()) }],
+  }),
+);
 
 server.registerResource(
   "mauth-action-catalog",
@@ -600,12 +620,12 @@ server.registerTool(
 );
 
 if (process.argv.includes("--doctor")) {
-  const result = await bridgeRequest("/api/system/status");
-  if (result.httpStatus !== 200) {
-    console.error(`Mauth Agent Connector could not reach Mauth Studio (${result.httpStatus || "not connected"}).`);
+  const result = await checkEditorConnection();
+  if (!result.success) {
+    console.error("Mauth Agent Connector could not reach the editor. Open Mauth Studio and try again.");
     process.exit(1);
   }
-  console.log(`Mauth Agent Connector ${CONNECTOR_VERSION} is connected to ${runtime.source} at ${runtime.apiUrl}.`);
+  console.log(`Mauth Agent Connector ${CONNECTOR_VERSION} is connected to the Mauth Studio editor.`);
 } else {
   const transport = new StdioServerTransport();
   await server.connect(transport);

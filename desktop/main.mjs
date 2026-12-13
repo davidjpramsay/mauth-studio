@@ -13,7 +13,7 @@ import {
   MAUTH_AGENT_CONNECTOR_INFO_CHANNEL,
   MAUTH_AGENT_SETUP_OPEN_CHANNEL,
   agentConnectorInfo,
-  packagedAgentConnectorPath,
+  createAgentSetupCheck,
 } from "./agent-connector.mjs";
 import { createPdfExportService, PDF_EXPORT_CHANNEL, PDF_READ_CHANNEL } from "./pdf-export.mjs";
 import { developmentRuntimePlan } from "./development-runtime.mjs";
@@ -109,22 +109,7 @@ function desktopPaths() {
     apiExecutable: app.isPackaged ? packagedSidecarExecutable(resourceRoot, process.platform) : null,
     icon: app.isPackaged ? path.join(resourceRoot, "mauth-icon.png") : path.join(REPO_ROOT, "docs", "assets", "mauth-icon.png"),
     preload: path.join(DESKTOP_DIR, "preload.cjs"),
-    agentConnector: app.isPackaged
-      ? packagedAgentConnectorPath(resourceRoot, process.platform)
-      : path.join(REPO_ROOT, "scripts", "mauth-agent-mcp.mjs"),
   };
-}
-
-function currentAgentConnectorInfo() {
-  const paths = desktopPaths();
-  return agentConnectorInfo({
-    packaged: app.isPackaged,
-    resourceRoot: paths.resourceRoot,
-    repoRoot: REPO_ROOT,
-    version: app.getVersion(),
-    available: fs.existsSync(paths.agentConnector),
-    platform: process.platform,
-  });
 }
 
 function sendOpenDocument(filePath) {
@@ -415,9 +400,9 @@ function createWindow(webUrl, apiUrl, icon, preload, agentToken) {
       type: "question",
       title: "Close Mauth Studio?",
       message: "Close Mauth Studio?",
-      detail: "Your current draft has been backed up. Saved files are unchanged.",
-      buttons: ["Close Mauth Studio", "Keep Editing"],
-      defaultId: 0,
+      detail: "An operation is still in progress or a document has unsaved changes. Keep editing to finish saving your work.",
+      buttons: ["Close Anyway", "Keep Editing"],
+      defaultId: 1,
       cancelId: 1,
       noLink: true,
     });
@@ -503,7 +488,21 @@ async function launch() {
   ipcMain.handle(PDF_EXPORT_CHANNEL, (event, payload) => pdfExports.export(event, payload));
   ipcMain.handle(PDF_READ_CHANNEL, (event, id) => pdfExports.read(event, id));
   ipcMain.removeHandler(MAUTH_AGENT_CONNECTOR_INFO_CHANNEL);
-  ipcMain.handle(MAUTH_AGENT_CONNECTOR_INFO_CHANNEL, currentAgentConnectorInfo);
+  ipcMain.handle(
+    MAUTH_AGENT_CONNECTOR_INFO_CHANNEL,
+    createAgentSetupCheck({
+      getWindow: () => mainWindow,
+      info: agentConnectorInfo({
+        packaged: app.isPackaged,
+        resourceRoot: paths.resourceRoot,
+        repoRoot: REPO_ROOT,
+        version: app.getVersion(),
+      }),
+      resourceRoot: paths.resourceRoot,
+      apiUrl,
+      userData: app.getPath("userData"),
+    }),
+  );
   ipcMain.removeHandler(MAUTH_DOCUMENTS_FOLDER_CHOOSE_CHANNEL);
   ipcMain.handle(MAUTH_DOCUMENTS_FOLDER_CHOOSE_CHANNEL, () =>
     chooseDocumentsFolder({ dialog, window: mainWindow && !mainWindow.isDestroyed() ? mainWindow : null }),

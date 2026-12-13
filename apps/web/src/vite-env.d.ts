@@ -26,7 +26,19 @@ interface Window {
   };
 }
 
+type MauthAssistant = "codex" | "claudeCode" | "claudeDesktop";
+
+type MauthAssistantStatus =
+  | { state: "not-found" }
+  | { state: "not-configured"; manual?: boolean }
+  | { state: "ready" }
+  | {
+      state: "not-ready";
+      reason: "missing" | "path" | "arguments" | "disabled" | "invalid" | "unreadable" | "overrides" | "restricted" | "check";
+    };
+
 interface MauthAgentConnectorInfo {
+  assistants: Record<MauthAssistant, MauthAssistantStatus> | null;
   available: boolean;
   bundled: boolean;
   version: string;
@@ -34,6 +46,7 @@ interface MauthAgentConnectorInfo {
   launchCommand: string;
   launchArgs: string[];
   codexSetupCommand: string;
+  codexConfiguration: string;
   claudeCodeSetupCommand: string;
   claudeDesktopConfiguration: string;
   doctorCommand: string;

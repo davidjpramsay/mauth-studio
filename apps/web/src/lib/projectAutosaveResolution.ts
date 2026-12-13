@@ -3,6 +3,7 @@ import type { ProjectSummary } from "@mauth-studio/shared";
 import { fileChangedProjectSaveConflict, type ProjectSaveConflict } from "./projectSaveConflicts.ts";
 
 export interface ProjectAutosaveSnapshotLike {
+  activeProject?: ProjectSummary;
   activeProjectFilePath?: string;
   activeProjectFileRevision?: number;
 }
@@ -64,7 +65,7 @@ export async function resolveProjectAutosaveAgainstFile<TAutosave extends Projec
     return { snapshot, project: null, cleanFingerprint: null, conflict: null };
   }
 
-  const project = runtime.activeProject ?? (await runtime.getDefaultProject());
+  const project = snapshot.activeProject ?? runtime.activeProject ?? (await runtime.getDefaultProject());
   const document = await runtime.getProjectFile(project, filePath);
   const savedDocument = runtime.parseSavedDocument(document.content);
   if (!savedDocument) {

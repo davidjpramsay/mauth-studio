@@ -5,6 +5,8 @@ import { useProjectAutosaveResolutionController, type ProjectAutosaveResolution 
 import type { DraftAutosaveStatus } from "@/hooks/useProjectFileStatus";
 import { deleteStoredLogo, getStorageAutosave, listStoredLogos, listStoredTests, saveStoredLogo } from "@/lib/api";
 import type { AutosavedEditorSnapshot, createEditorAppPersistence, SavedTest } from "@/lib/editorAppPersistence";
+import { autosaveWithSessionOwner } from "@/lib/editorDocumentTabPersistence";
+import type { PersistedEditorDocumentTabsSession } from "@/lib/editorDocumentTabs";
 import {
   autosaveProjectFileIdentity,
   autosaveSnapshotFromSavedTest,
@@ -17,6 +19,7 @@ import { fingerprintProjectDocument, parseProjectSavedDocumentSafely } from "@/l
 type EditorAppPersistence = ReturnType<typeof createEditorAppPersistence>;
 
 interface UseEditorStorageHydrationControllerOptions {
+  loadTabSession: () => Promise<PersistedEditorDocumentTabsSession | null>;
   activeProject: ProjectSummary | null;
   legacySavedTests: SavedTest[];
   logosRef: { current: LogoAsset[] };
@@ -39,6 +42,7 @@ interface UseEditorStorageHydrationControllerOptions {
 }
 
 export function useEditorStorageHydrationController({
+  loadTabSession,
   activeProject,
   legacySavedTests,
   logosRef,
@@ -70,14 +74,15 @@ export function useEditorStorageHydrationController({
 
   useInitialStorageHydrationController<SavedTest, LogoAsset, AutosavedEditorSnapshot>({
     loadDiskStorage: async () => {
-      const [testsResponse, autosaveResponse, logosResponse] = await Promise.all([
+      const [testsResponse, autosaveResponse, logosResponse, session] = await Promise.all([
         listStoredTests<unknown>(),
         getStorageAutosave<unknown>(),
         listStoredLogos<unknown>(),
+        loadTabSession(),
       ]);
       return {
         legacySavedTests: persistence.normalizeSavedTests(testsResponse.tests),
-        autosave: persistence.normalizeEditorSnapshot(autosaveResponse.autosave),
+        autosave: autosaveWithSessionOwner(persistence.normalizeEditorSnapshot(autosaveResponse.autosave), session),
         logos: normalizeLogoAssets(logosResponse.logos),
       };
     },

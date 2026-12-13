@@ -22,7 +22,11 @@ interface AutosaveSnapshotLike {
 }
 
 function browserStorage() {
-  return typeof window === "undefined" ? null : window.localStorage;
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function browserStorageItem(key: string, legacyKey?: string, storage: BrowserStorageLike | null = browserStorage()) {

@@ -160,8 +160,8 @@ export function EditorQuestionPanel({
             </Badge>
           ) : null}
           {!isNotesTemplate && !hasParts ? (
-            <label className="flex h-9 w-28 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 text-sm">
-              <span className="font-medium text-muted-foreground">Marks</span>
+            <label className="grid h-9 w-36 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border border-input bg-background pl-2 pr-1 text-sm">
+              <span className="whitespace-nowrap font-medium text-muted-foreground">Marks</span>
               <NumericExpressionInput
                 ariaLabel={`${label} marks`}
                 min={0}

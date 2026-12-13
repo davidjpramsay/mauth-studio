@@ -89,26 +89,40 @@ function assertRemoteAssets(releaseDatabaseId, localAssets) {
   if (problems.length) throw new Error(`Remote release verification failed:\n- ${problems.join("\n- ")}`);
 }
 
-function main() {
-  const packageJson = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
-  const version = packageJson.version;
+function checkReleaseState(version, notesFile, buildCommit) {
   const tag = macReleaseTag(version);
-  const notesFile = path.resolve("docs", "releases", `${tag}.md`);
 
   execute("git", ["fetch", "origin", "main", "--quiet"]);
   const head = output("git", ["rev-parse", "HEAD"]);
-  const existingRelease = optionalJson("gh", ["release", "view", tag, "--repo", REPOSITORY, "--json", "isDraft,targetCommitish,url"]);
+  const existingRelease = optionalJson("gh", [
+    "release",
+    "view",
+    tag,
+    "--repo",
+    REPOSITORY,
+    "--json",
+    "databaseId,isDraft,targetCommitish,url",
+  ]);
   const problems = macShipPreflightProblems({
     version,
     branch: output("git", ["branch", "--show-current"]),
     clean: output("git", ["status", "--porcelain"]) === "",
     head,
+    buildCommit,
     originMain: output("git", ["rev-parse", "origin/main"]),
     notesExist: fs.existsSync(notesFile),
     existingRelease,
     remoteTagCommit: remoteTagCommit(tag),
   });
   if (problems.length) throw new Error(`Mauth Studio cannot ship ${tag}:\n- ${problems.join("\n- ")}`);
+  return { head, existingRelease };
+}
+
+function main() {
+  const { version } = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
+  const tag = macReleaseTag(version);
+  const notesFile = path.resolve("docs", "releases", `${tag}.md`);
+  const { head } = checkReleaseState(version, notesFile);
 
   execute("gh", ["auth", "status"]);
   execute("node", ["scripts/build-macos-release.mjs", "--preflight-only"]);
@@ -118,6 +132,7 @@ function main() {
   execute("pnpm", ["check"]);
   execute("pnpm", ["macos:release"]);
   const assets = releaseAssets(path.resolve("release"), version);
+  const { existingRelease } = checkReleaseState(version, notesFile, head);
 
   if (!existingRelease) {
     execute("gh", [
@@ -141,9 +156,8 @@ function main() {
     tag,
     assets.map(({ file }) => file),
   );
-  const uploadedRelease = JSON.parse(
-    output("gh", ["release", "view", tag, "--repo", REPOSITORY, "--json", "databaseId,isDraft,targetCommitish,url"]),
-  );
+  const { existingRelease: uploadedRelease } = checkReleaseState(version, notesFile, head);
+  if (!uploadedRelease) throw new Error(`Missing draft for ${tag} after upload.`);
   assertRemoteAssets(uploadedRelease.databaseId, assets);
   execute("gh", ["release", "edit", tag, "--notes-file", notesFile, "--draft=false", "--prerelease", "--repo", REPOSITORY]);
 

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from threading import Thread
+from threading import Event, Thread
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.agent import (
@@ -10,6 +11,7 @@ from app.api.agent import (
     _request_timeout_seconds,
     _reset_agent_bridge_for_tests,
     browser_bridge_status,
+    disconnect_browser_editors,
 )
 from app.main import app
 
@@ -57,6 +59,49 @@ def test_packaged_bridge_requires_the_per_launch_bearer_token(monkeypatch) -> No
     assert private_api.json()["code"] == "API_AUTH_REQUIRED"
     assert discovery.status_code == 200
     assert system_status.status_code == 200
+    assert client.get("/api/agent/current/connection").status_code == 401
+    assert client.get("/api/agent/current/connection", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/api/agent/current/connection", headers={"Authorization": f"Bearer {token}"}).status_code == 503
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_connection_requires_a_live_editor_not_a_document(confirmed: bool) -> None:
+    session_id = client.post("/api/agent/current/browser/register", json={"sessionId": "editor"}).json()["sessionId"]
+    assert _request_timeout_seconds("connection.check") == 3
+    result = {}
+    thread = Thread(target=lambda: result.update(response=client.get("/api/agent/current/connection")))
+    thread.start()
+    request = client.get(
+        "/api/agent/current/browser/requests", params={"sessionId": session_id, "timeoutSeconds": 2}
+    ).json()["request"]
+    assert request["kind"] == "connection.check"
+    assert request["payload"] == {}
+    client.post(
+        "/api/agent/current/browser/respond",
+        json={
+            "sessionId": session_id,
+            "requestId": request["requestId"],
+            "status": 200,
+            "body": {"success": True, "editor": "mauth-studio" if confirmed else "other", "extra": "private content"},
+        },
+    )
+    thread.join(timeout=4)
+    response = result["response"]
+    assert "private content" not in response.text
+    if confirmed:
+        assert response.status_code == 200
+        assert response.json() == {"success": True, "editor": "mauth-studio"}
+    else:
+        assert response.status_code == 502
+        assert response.json()["code"] == "INVALID_EDITOR_REPLY"
+
+
+def test_connection_rejects_ambiguous_or_unresponsive_editors(monkeypatch) -> None:
+    client.post("/api/agent/current/browser/register", json={"sessionId": "sleeping"})
+    monkeypatch.setattr("app.api.agent._request_timeout_seconds", lambda _: 0.01)
+    assert client.get("/api/agent/current/connection").status_code == 504
+    client.post("/api/agent/current/browser/register", json={"sessionId": "second"})
+    assert client.get("/api/agent/current/connection").status_code == 409
 
 
 def test_missing_token_fails_closed_unless_debug_override_is_explicit(monkeypatch) -> None:
@@ -294,6 +339,45 @@ def test_unregister_removes_browser_session() -> None:
     snapshot_response = client.get("/api/agent/current/snapshot")
     assert snapshot_response.status_code == 503
     assert snapshot_response.json()["code"] == "APP_NOT_CONNECTED"
+
+
+def test_expired_queued_close_is_never_delivered(monkeypatch) -> None:
+    client.post("/api/agent/current/browser/register", json={"sessionId": "delayed"})
+    monkeypatch.setattr("app.api.agent._request_timeout_seconds", lambda _: 0.01)
+    response = client.post(
+        "/api/agent/current/documents/close",
+        json={"documentId": "test", "policy": "discard"},
+        headers={"Idempotency-Key": "expires-before-delivery"},
+    )
+    assert response.status_code == 504
+    poll = client.get("/api/agent/current/browser/requests", params={"sessionId": "delayed", "timeoutSeconds": 0})
+    assert poll.json() == {"request": None}
+
+
+def test_desktop_exit_wakes_waiting_browser_poll(monkeypatch) -> None:
+    from app.api.agent import _sessions
+
+    client.post("/api/agent/current/browser/register", json={"sessionId": "closing"})
+    queue = _sessions["closing"].requests
+    waiting = Event()
+    get = queue.get
+
+    def observe_poll(**kwargs):
+        waiting.set()
+        return get(**kwargs)
+
+    monkeypatch.setattr(queue, "get", observe_poll)
+    replies = []
+    poll = Thread(
+        target=lambda: replies.append(
+            client.get("/api/agent/current/browser/requests?sessionId=closing&timeoutSeconds=5").json()
+        )
+    )
+    poll.start()
+    assert waiting.wait(2)
+    disconnect_browser_editors()
+    poll.join(timeout=2)
+    assert replies == [{"request": None}]
 
 
 def test_unregister_accepts_query_session_for_page_beacon() -> None:

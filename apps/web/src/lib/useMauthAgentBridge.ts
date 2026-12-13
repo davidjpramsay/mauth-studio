@@ -58,6 +58,8 @@ function unknownErrorMessage(error: unknown) {
 async function runHandler(request: MauthAgentQueuedRequest, handlers: MauthAgentBridgeHandlers): Promise<MauthAgentBridgeHandlerResult> {
   try {
     switch (request.kind) {
+      case "connection.check":
+        return { status: 200, body: { success: true, editor: "mauth-studio" } };
       case "pdf.export":
         return await handlers.pdfExport(request.payload);
       case "pdf.read":
@@ -126,7 +128,6 @@ export function useMauthAgentBridge({ enabled, handlers }: UseMauthAgentBridgeOp
     }
 
     window.addEventListener("pagehide", unregisterClosedPage);
-    window.addEventListener("beforeunload", unregisterClosedPage);
     void runMauthAgentBridgeLoop({
       signal: abortController.signal,
       register: () => registerMauthAgentEditorSession(sessionId, "Mauth web editor", abortController.signal),
@@ -137,7 +138,6 @@ export function useMauthAgentBridge({ enabled, handlers }: UseMauthAgentBridgeOp
     return () => {
       abortController.abort();
       window.removeEventListener("pagehide", unregisterClosedPage);
-      window.removeEventListener("beforeunload", unregisterClosedPage);
     };
   }, [enabled, sessionId]);
 }

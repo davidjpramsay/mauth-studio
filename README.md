@@ -28,13 +28,15 @@ Mauth works without AI. To connect Codex, Claude Code, or Claude Desktop:
 
 1. Open Mauth Studio.
 2. Choose **Help > Set Up Codex or Claude...**.
-3. Run the one-time setup shown for your agent.
+3. Follow the step for your assistant. If it already shows **Ready**, use **Copy example prompt** in your existing chat.
 
 The agent can then create, inspect, edit, and validate documents through Mauth's local structured tools while you review the result in the app. See [Connect Codex or Claude](docs/agent-local-setup.md).
 
 ## Development
 
 Read [AGENTS.md](AGENTS.md) and [docs/current-state.md](docs/current-state.md) before editing.
+
+Use Node.js 24, pnpm 10 and uv with Python 3.11 or later (3.12 in CI). These are development tools only. The Mac app includes its own runtime.
 
 ```bash
 pnpm install

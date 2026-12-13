@@ -29,6 +29,16 @@ await build({
   },
 });
 
+await build({
+  entryPoints: [path.join(ROOT, "scripts", "mauth-agent-setup.mjs")],
+  outfile: path.join(paths.outputDirectory, "mauth-agent-setup.cjs"),
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  define: { __MAUTH_PACKAGED_SETUP__: "true" },
+});
+
 fs.writeFileSync(paths.launcherPath, agentConnectorLauncherSource(), { mode: 0o755 });
 fs.chmodSync(paths.launcherPath, 0o755);
 

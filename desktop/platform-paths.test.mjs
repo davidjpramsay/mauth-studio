@@ -3,12 +3,32 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  assistantLocations,
   desktopRuntimeManifestPath,
   desktopUserDataDirectory,
   developmentPythonExecutable,
   packagedAgentConnectorFileName,
   packagedSidecarExecutable,
 } from "./platform-paths.mjs";
+
+test("assistant discovery targets user MCP settings and executables, not login data or a ChatGPT install alone", () => {
+  const locations = assistantLocations({ platform: "darwin", homeDirectory: "/Users/teacher", env: {} });
+  assert.equal(locations.codex.config, "/Users/teacher/.codex/config.toml");
+  assert.equal(locations.claudeCode.config, "/Users/teacher/.claude.json");
+  assert.equal(locations.claudeDesktop.config, "/Users/teacher/Library/Application Support/Claude/claude_desktop_config.json");
+  assert.ok(locations.codex.desktopExecutables.some((file) => file.endsWith("CodexCLI.app/Contents/MacOS/codex")));
+  assert.ok(locations.claudeDesktop.executables.includes("/Applications/Claude.app/Contents/MacOS/Claude"));
+  assert.doesNotMatch(JSON.stringify(locations), /auth\.json|credentials|Contents\/MacOS\/ChatGPT/);
+  const custom = assistantLocations({
+    platform: "darwin",
+    homeDirectory: "/ignored",
+    env: { CODEX_HOME: "/codex", CLAUDE_CONFIG_DIR: "/claude", PATH: "/opt/bin:." },
+  });
+  assert.equal(custom.codex.config, "/codex/config.toml");
+  assert.equal(custom.claudeCode.config, "/claude/.claude.json");
+  assert.ok(custom.claudeCode.executables.includes("/opt/bin/claude"));
+  assert.ok(custom.claudeCode.executables.every((file) => path.isAbsolute(file)));
+});
 
 test("desktop state follows each operating system's conventional application-data folder", () => {
   assert.equal(

@@ -181,6 +181,11 @@ export function useDocumentSessionController<TDocument, TSavedDocument, TAutosav
   const { saveCurrentTest, startNewTest, closeEditorDocument, confirmCurrentDocumentClose, closeCurrentDocument } =
     useEditorCloseController<TAutosave>({
       editorDocumentOpenRef,
+      currentDocumentIdentity,
+      currentEditorDocumentFingerprint,
+      activeProjectFilePathRef,
+      activeProjectFileRevisionRef,
+      lastProjectSaveFingerprintRef,
       fileOperationBusy,
       activeProjectFilePath,
       hasUnsavedProjectChanges,
@@ -234,6 +239,7 @@ export function useDocumentSessionController<TDocument, TSavedDocument, TAutosav
 
   useActiveProjectFileSyncController({
     storageHydrated,
+    projectKey: activeProject?.documentsPath ?? activeProject?.id,
     activeProjectFilePath,
     fileOperationBusy,
     intervalMs: activeFileSyncIntervalMs,

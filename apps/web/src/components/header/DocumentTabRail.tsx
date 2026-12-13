@@ -2,7 +2,12 @@ import { ChevronDown, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { documentTabDropPlacement, type DocumentTabDropPlacement, type EditorDocumentTab } from "@/lib/editorDocumentTabs";
+import {
+  documentTabDropPlacement,
+  documentTabFolderHints,
+  type DocumentTabDropPlacement,
+  type EditorDocumentTab,
+} from "@/lib/editorDocumentTabs";
 import { cn } from "@/lib/utils";
 
 interface DocumentTabRailProps {
@@ -29,6 +34,8 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
   const [menuOpen, setMenuOpen] = useState(false);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ tabId: string; placement: DocumentTabDropPlacement } | null>(null);
+  const folderHints = documentTabFolderHints(tabs);
+  const tabName = (tab: EditorDocumentTab) => (folderHints.has(tab.id) ? `${tab.title} (${folderHints.get(tab.id)})` : tab.title);
 
   const clearTabDrag = useCallback(() => {
     dropTargetRef.current = null;
@@ -100,7 +107,7 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
       const completedDrag = pointerDrag.dragging;
       const target = dropTargetRef.current;
       clearTabDrag();
-      if (!completedDrag) return;
+      if (!completedDrag || event.type === "pointercancel") return;
       suppressActivationRef.current = true;
       window.setTimeout(() => {
         suppressActivationRef.current = false;
@@ -146,7 +153,7 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
                 dropTarget?.tabId === tab.id &&
                   (dropTarget.placement === "before" ? "document-tab-drop-before" : "document-tab-drop-after"),
               )}
-              title={`${tab.title}\n${tab.statusTitle}\nDrag to reorder`}
+              title={`${tabName(tab)}\n${tab.statusTitle}\nDrag to reorder`}
             >
               <button
                 type="button"
@@ -159,7 +166,7 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
                   }
                   onActivateTab(tab.id);
                 }}
-                aria-label={`Open ${tab.title}`}
+                aria-label={`Open ${tabName(tab)}`}
                 onPointerDown={(event) => {
                   if (tabs.length < 2 || event.button !== 0) return;
                   pointerDragRef.current = { pointerId: event.pointerId, startX: event.clientX, tabId: tab.id, dragging: false };
@@ -168,6 +175,9 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
               >
                 <img src="/brand/mauth_icon.png" alt="" className="size-4 shrink-0 object-contain" aria-hidden="true" draggable={false} />
                 <span className="truncate font-medium">{tab.title}</span>
+                {folderHints.has(tab.id) && (
+                  <span className="max-w-[45%] shrink-0 truncate text-xs text-blue-100/75">{folderHints.get(tab.id)}</span>
+                )}
                 <span className={cn("size-1.5 shrink-0 rounded-full", tabStatusTone(tab))} aria-label={tab.statusMessage} />
               </button>
               <button
@@ -176,8 +186,8 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
                   "flex size-5 shrink-0 items-center justify-center rounded text-blue-100/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-300",
                   active ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
                 )}
-                title={`Close ${tab.title}`}
-                aria-label={`Close ${tab.title}`}
+                title={`Close ${tabName(tab)}`}
+                aria-label={`Close ${tabName(tab)}`}
                 onClick={() => onCloseTab(tab.id)}
               >
                 <X className="size-3.5" aria-hidden="true" />
@@ -201,11 +211,12 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
         </Button>
       ) : null}
       {menuOpen ? (
-        <div className="absolute right-0 top-10 z-50 min-w-64 max-w-96 rounded-md border border-blue-300/20 bg-[#071022] p-1 shadow-2xl">
+        <div className="absolute right-0 top-10 z-50 max-h-[calc(100vh-6rem)] min-w-64 max-w-96 overflow-y-auto overscroll-contain rounded-md border border-blue-300/20 bg-[#071022] p-1 shadow-2xl">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              title={tabName(tab)}
               className={cn(
                 "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm text-blue-100 hover:bg-blue-500/15 hover:text-white",
                 tab.id === activeTabId && "bg-blue-500/20 text-white",
@@ -217,6 +228,9 @@ export function DocumentTabRail({ tabs, activeTabId, onActivateTab, onCloseTab, 
             >
               <span className={cn("size-1.5 shrink-0 rounded-full", tabStatusTone(tab))} aria-hidden="true" />
               <span className="truncate">{tab.title}</span>
+              {folderHints.has(tab.id) && (
+                <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-blue-100/75">{folderHints.get(tab.id)}</span>
+              )}
             </button>
           ))}
         </div>

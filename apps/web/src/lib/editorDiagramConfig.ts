@@ -119,6 +119,20 @@ export function diagramTypePatch(type: string, current: GraphConfig): Partial<Gr
   if (isImageDiagramType(normalizedType)) return DEFAULT_IMAGE_DIAGRAM;
   if (isPenroseDiagramType(normalizedType)) return defaultPenroseDiagramForType(normalizedType);
   if (normalizedType === "statsChart") return DEFAULT_STATS_CHART;
+  if (normalizedType === "graph3d" && normalizeDiagramType(current.type) !== "graph3d") {
+    // Starter points belong to a new insertion, never to saved or solution-only data.
+    return {
+      ...DEFAULT_3D_GRAPH,
+      data: {
+        ...DEFAULT_3D_GRAPH.data,
+        points: [
+          { id: "O", coords: [0, 0, 0] },
+          { id: "A", coords: [3, 0, 0] },
+          { id: "B", coords: [0, 0, 3] },
+        ],
+      },
+    };
+  }
   if (normalizedType === "geometry2d" && normalizeDiagramType(current.type) !== "geometry2d") return DEFAULT_GEOMETRY_2D_GRAPH;
   if (
     isImageDiagramType(current.type) ||
@@ -126,10 +140,9 @@ export function diagramTypePatch(type: string, current: GraphConfig): Partial<Gr
     normalizeDiagramType(current.type) === "statsChart"
   ) {
     if (normalizedType === "vector2d") return DEFAULT_VECTOR_2D_GRAPH;
-    return normalizedType === "graph3d" ? DEFAULT_3D_GRAPH : { ...DEFAULT_2D_GRAPH, type: normalizedType };
+    return { ...DEFAULT_2D_GRAPH, type: normalizedType };
   }
   if (normalizedType === "vector2d" && normalizeDiagramType(current.type) !== "vector2d") return DEFAULT_VECTOR_2D_GRAPH;
-  if (normalizedType === "graph3d" && normalizeDiagramType(current.type) !== "graph3d") return DEFAULT_3D_GRAPH;
   if (normalizedType === "geometry2d") return DEFAULT_GEOMETRY_2D_GRAPH;
   return { type: normalizedType };
 }

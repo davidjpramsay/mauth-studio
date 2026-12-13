@@ -19,8 +19,10 @@ import {
   graph3dElementId,
   graph3dElementVisibleInStudent,
   graph3dElementWithSolutionOnly,
+  graph3dEndpointLabel,
   graph3dPerpendicularTargetOptions,
   isSolutionOnlyGraph3DElement,
+  nextGraph3dEndpoints,
   normalizedGraph3DElements,
   type Graph3DElement,
   type Graph3DElementKind,
@@ -93,18 +95,26 @@ function Graph3DPointSelect({
   onChange,
 }: {
   label: string;
-  value: string;
+  value: Graph3DDimensionData["from"];
   pointOptions: Graph3DPointData[];
   onChange: (value: string) => void;
 }) {
+  const named = typeof value === "string" && pointOptions.some((point, index) => graph3dElementId(point, "point", index) === value);
   return (
-    <label className="flex flex-col gap-2 text-xs font-medium">
+    <label className="flex min-w-0 flex-col gap-2 text-xs font-medium">
       {label}
       <select
-        value={value}
+        value={named ? value : ""}
+        disabled={!pointOptions.length}
+        title={graph3dEndpointLabel(value)}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 rounded-md border border-input bg-background px-2 text-sm font-normal"
+        className="h-9 min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm font-normal"
       >
+        {!named && (
+          <option value="" disabled>
+            {graph3dEndpointLabel(value)}
+          </option>
+        )}
         {pointOptions.map((point, index) => {
           const id = graph3dElementId(point, "point", index);
           return (
@@ -146,8 +156,7 @@ function Graph3DLineElementRow({
   onRemove: () => void;
 }) {
   const id = graph3dElementId(element, kind, index);
-  const from = typeof element.from === "string" ? element.from : "";
-  const to = typeof element.to === "string" ? element.to : "";
+  const { from, to } = element;
   const solutionOnly = isSolutionOnlyGraph3DElement(element);
   const heading = kind === "segment" ? "Segment" : "Dimension";
   const dimension = kind === "dimension" ? (element as Graph3DDimensionData) : null;
@@ -430,8 +439,7 @@ export function Graph3DElementsEditor({
     const entry = graph3dElementForAuthoringLayer(
       {
         id,
-        from: graph3dElementId(visiblePoints[0], "point", 0),
-        to: graph3dElementId(visiblePoints[1], "point", 1),
+        ...nextGraph3dEndpoints(visiblePoints, elements),
         label: "",
         color: kind === "segment" ? GRAPH_3D_LINE_COLOR : GRAPH_3D_DIMENSION_COLOR,
         ...(kind === "dimension" ? { display: "label" as const, labelOffsetPx: 12 } : {}),

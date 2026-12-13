@@ -52,14 +52,16 @@ for (const [name, az, abHidden] of [
   ["half-turn", (5 * Math.PI) / 4, false],
 ]) {
   test(`automatic pyramid edges follow the ${name} camera in preview and print`, async ({ page }, info) => {
+    // With a 15px scrollbar gutter, an odd viewport centres the 480px frame
+    // on whole pixels so screenshot clipping does not add a blank column.
+    await page.setViewportSize({ width: 1441, height: 1000 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const draft = assessment(1);
     draft.questions[0].contentBlocks = [{ id: "pyramid", kind: "diagram", graphConfig: pyramid(az) }];
     await loadFixture(page, draft);
-    const graph = page.locator('.preview-pane [data-mauth-diagram-type="graph3d"]').first();
-    const fallback = page.locator('[data-mauth-diagram-type="graph3d"]').first();
-    const target = (await graph.count()) ? graph : fallback;
+    const target = page.locator('.preview-pane .a4-page [data-mauth-diagram-type="graph3d"]').filter({ visible: true }).first();
+    await expect(target).toBeVisible();
     await target.scrollIntoViewIfNeeded();
     await expect(target.locator("[data-mauth-graph3d-auto-edge]")).toHaveCount(8);
     await expect

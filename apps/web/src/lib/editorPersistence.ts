@@ -1,4 +1,6 @@
+import type { ProjectSummary } from "@mauth-studio/shared";
 import { loadBrowserJson, newerAutosaveSnapshot, persistBrowserSnapshot, type BrowserStorageLike } from "./browserStorage.ts";
+import { recoveredProjectSummary } from "./editorDocumentTabPersistence.ts";
 
 interface LogoSnapshotLike {
   id: string;
@@ -44,6 +46,7 @@ export interface AutosavedEditorSnapshot<
   documentFlow: TDocumentFlow[];
   formattingConfig: TFormatting;
   logo?: TLogo;
+  activeProject?: ProjectSummary;
   activeProjectFilePath?: string;
   activeProjectFileRevision?: number;
   documentOpen?: boolean;
@@ -177,6 +180,9 @@ export function createEditorPersistence<
       documentFlow,
       formattingConfig,
       logo: normalizeLogoAsset(record.logo),
+      ...(record.activeProjectFilePath && record.activeProject
+        ? { activeProject: recoveredProjectSummary(record.activeProject) ?? undefined }
+        : {}),
       activeProjectFilePath: typeof record.activeProjectFilePath === "string" ? record.activeProjectFilePath : undefined,
       activeProjectFileRevision:
         typeof record.activeProjectFileRevision === "number" && Number.isInteger(record.activeProjectFileRevision)

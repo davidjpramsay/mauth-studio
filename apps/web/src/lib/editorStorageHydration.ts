@@ -38,6 +38,7 @@ export function autosaveSnapshotFromSavedTest(savedTest: SavedTest, filePath: st
 export function autosaveWithoutProjectFile(snapshot: AutosavedEditorSnapshot): AutosavedEditorSnapshot {
   return {
     ...snapshot,
+    activeProject: undefined,
     activeProjectFilePath: undefined,
     activeProjectFileRevision: undefined,
   };

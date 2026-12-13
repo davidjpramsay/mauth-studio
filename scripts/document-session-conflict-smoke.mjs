@@ -166,7 +166,7 @@ function fileRow(drawer, testPath) {
 }
 
 async function openFilesDrawer(page) {
-  await page.getByRole("button", { name: "Open files" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Open files" }).click();
   const drawer = page.locator('aside[aria-label="Files"]');
   await drawer.waitFor({ state: "visible", timeout: 8000 });
   return drawer;
@@ -214,8 +214,10 @@ async function findTextareaWithValue(page, expectedValue) {
 }
 
 async function makeLocalEdit(page, currentText, nextText) {
-  const editorButton = page.getByRole("button", { name: "Manual editor mode" });
-  if ((await editorButton.count()) > 0 && (await editorButton.getAttribute("aria-pressed")) !== "true") await editorButton.click();
+  const editorButton = page.getByRole("button", { name: /^(?:Manual editor mode|Hide editor)$/ });
+  if ((await editorButton.getAttribute("aria-pressed")) !== "true") await editorButton.click();
+  await page.getByRole("button", { name: /^Question 1\./ }).click();
+  await page.locator("textarea").filter({ visible: true }).first().waitFor();
   const textarea = await findTextareaWithValue(page, currentText);
   await textarea.waitFor({ state: "visible", timeout: 8000 });
   await textarea.fill(nextText);
@@ -243,7 +245,6 @@ try {
     if (message.type() === "error" || message.type() === "warning") consoleMessages.push(`${message.type()}: ${message.text()}`);
   });
   await page.goto(webUrl, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Open files" }).waitFor({ state: "visible", timeout: 15000 });
 
   await openFileFromDrawer(page, "Alpha.test.json");
   await waitForDocumentText(page, "Alpha original");
@@ -252,39 +253,35 @@ try {
   await saveProjectFile(project.id, alphaPath, savedTestContent("Alpha", "Alpha changed on disk"), alphaRevision.revision);
 
   await openFileFromDrawer(page, "Beta.test.json");
-  const conflictDialog = page.getByRole("dialog", { name: "File changed on disk" });
-  await conflictDialog.waitFor({ state: "visible", timeout: 8000 });
-  await conflictDialog.getByRole("button", { name: "Save recovery copy and open", exact: true }).waitFor();
-  await conflictDialog.getByRole("button", { name: "Open without saving", exact: true }).waitFor();
-  await conflictDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await waitForDocumentText(page, "Beta original");
+  assert.equal(await page.getByRole("tab").count(), 2);
+  await page.getByRole("button", { name: "Open Alpha", exact: true }).click();
+  await page.getByRole("heading", { name: "File changed outside Mauth" }).waitFor();
+  await page.getByRole("button", { name: "Reload from disk" }).click();
+  await page.getByRole("dialog", { name: "Reload disk file?" }).getByRole("button", { name: "Cancel" }).click();
   await page.getByText("Alpha edited locally", { exact: true }).first().waitFor({ state: "visible", timeout: 8000 });
   assert.equal(
     (await listProjectFiles(project.id)).some((file) => file.path.startsWith("tests/Recovery/")),
     false,
   );
 
-  const drawer = await openFilesDrawer(page);
-  await fileRow(drawer, "Beta.test.json").click();
-  await drawer.getByRole("button", { name: "Open", exact: true }).click();
-  await conflictDialog.waitFor({ state: "visible", timeout: 8000 });
   await page.screenshot({ path: path.join(outputDir, "conflict-choice.png"), fullPage: true });
-  await conflictDialog.getByRole("button", { name: "Save recovery copy and open", exact: true }).click();
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PUT" && response.url().includes("/Recovery/") && response.ok(),
+  );
+  await page.getByRole("button", { name: "Save recovery copy", exact: true }).click();
+  assert.match((await (await saved).json()).content, /Alpha edited locally/);
+  await page.getByRole("button", { name: "Reload from disk" }).click();
+  await page.getByRole("dialog", { name: "Reload disk file?" }).getByRole("button", { name: "Reload from disk" }).click();
+  await waitForDocumentText(page, "Alpha changed on disk");
+  await page.getByRole("button", { name: "Open Beta", exact: true }).click();
   await waitForDocumentText(page, "Beta original");
 
   const files = await listProjectFiles(project.id);
   assert(
-    files.some((file) => file.path.startsWith("tests/Recovery/") && file.path.endsWith(".test.json")),
+    files.some((file) => file.path.startsWith("tests/Recovery/") && file.path.endsWith(".mauth")),
     "Recovery copy was not created",
   );
-  assert(
-    consoleMessages.some((message) => message.includes("409 (Conflict)")),
-    "The stale revision did not produce a conflict response",
-  );
-  assert.deepEqual(
-    consoleMessages.filter((message) => !message.includes("409 (Conflict)")),
-    [],
-  );
-
   await makeLocalEdit(page, "Beta original", "Beta edited locally");
   await saveProjectFile(project.id, betaPath, savedTestContent("Beta", "Beta changed on disk"), betaRevision.revision);
 
@@ -294,6 +291,7 @@ try {
   await versionsDrawer.getByText("Revision 1", { exact: true }).waitFor({ state: "visible", timeout: 8000 });
   await versionsDrawer.getByRole("button", { name: "Restore", exact: true }).first().click();
   const restoreDialog = page.getByRole("dialog", { name: "Restore version" });
+  const conflictDialog = page.getByRole("dialog", { name: "File changed on disk" });
   await restoreDialog.waitFor({ state: "visible", timeout: 8000 });
   await restoreDialog.getByRole("button", { name: "Restore", exact: true }).click();
 
@@ -323,13 +321,21 @@ try {
 
   const filesAfterRestore = await listProjectFiles(project.id);
   assert(
-    filesAfterRestore.filter((file) => file.path.startsWith("tests/Recovery/") && file.path.endsWith(".test.json")).length >= 2,
+    filesAfterRestore.filter((file) => file.path.startsWith("tests/Recovery/") && file.path.endsWith(".mauth")).length === 2,
     "Version restore did not preserve the edited active document as a recovery copy",
   );
   const betaAfterRestore = await requestJson(
     `/api/storage/projects/${encodeURIComponent(project.id)}/files/${encodeProjectFilePath(betaPath)}`,
   );
   assert.match(betaAfterRestore.content, /Beta original/);
+  assert(
+    consoleMessages.some((message) => message.includes("409 (Conflict)")),
+    "The stale revision did not produce a conflict response",
+  );
+  assert.deepEqual(
+    consoleMessages.filter((message) => !message.includes("409 (Conflict)")),
+    [],
+  );
 
   console.log(`Document session conflict smoke passed: ${outputDir}`);
 } finally {

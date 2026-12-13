@@ -7,6 +7,7 @@ import {
 } from "@/lib/documentTabFileOperations";
 
 import {
+  availableDocumentTabId,
   documentTabsPersistencePlan,
   documentTabIdentity,
   draftDocumentTabId,
@@ -21,7 +22,7 @@ import {
 interface UseEditorDocumentTabsControllerOptions {
   initialTab?: EditorDocumentTab | null;
   captureCurrentTab: (existing?: EditorDocumentTab | null, forcedId?: string) => EditorDocumentTab;
-  restoreTab: (tab: EditorDocumentTab) => void | Promise<void>;
+  restoreTab: (tab: EditorDocumentTab) => void;
 }
 
 export function useEditorDocumentTabsController({ initialTab, captureCurrentTab, restoreTab }: UseEditorDocumentTabsControllerOptions) {
@@ -73,7 +74,7 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
     const captured = { ...(id === probe.id ? probe : captureCurrentTabRef.current(null, id)), ...overrides, id };
     const matchingIdentity = documentTabIdentity(captured);
     const existing = matchingIdentity ? tabsRef.current.find((tab) => documentTabIdentity(tab) === matchingIdentity) : undefined;
-    const nextTab = existing ? { ...captured, id: existing.id } : captured;
+    const nextTab = { ...captured, id: existing?.id ?? availableDocumentTabId(tabsRef.current, id) };
     setTabs(upsertDocumentTab(tabsRef.current, nextTab));
     setActiveTabId(nextTab.id);
     return nextTab;
@@ -81,7 +82,7 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
 
   function tabForFile(project: EditorDocumentTab["project"], filePath: string) {
     const identity = savedDocumentTabId(project?.documentsPath ?? project?.id, filePath);
-    return tabsRef.current.find((tab) => tab.id === identity || documentTabIdentity(tab) === identity) ?? null;
+    return tabsRef.current.find((tab) => documentTabIdentity(tab) === identity) ?? null;
   }
 
   function queueOperation(operation: () => void | Promise<void>) {
@@ -91,12 +92,12 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
   }
 
   function activateTab(tabId: string) {
-    return queueOperation(async () => {
+    return queueOperation(() => {
       if (tabId === activeTabIdRef.current) return;
       captureActiveTab();
       const target = tabsRef.current.find((tab) => tab.id === tabId);
       if (!target) return;
-      await restoreTabRef.current(target);
+      restoreTabRef.current(target);
       setActiveTabId(target.id);
     });
   }
@@ -120,7 +121,7 @@ export function useEditorDocumentTabsController({ initialTab, captureCurrentTab,
     setActiveTabId(plan.activeTabId);
     if (plan.restoreActiveTab && plan.activeTabId) {
       const activeTab = plan.tabs.find((tab) => tab.id === plan.activeTabId);
-      if (activeTab) await restoreTabRef.current(activeTab);
+      if (activeTab) restoreTabRef.current(activeTab);
     }
   }
 

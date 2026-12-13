@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Lock
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 
@@ -36,6 +37,7 @@ class PendingAgentRequest:
     response_status: int | None = None
     response_body: dict[str, Any] | None = None
     session_id: str | None = None
+    deadline: float = 0
 
 
 @dataclass
@@ -44,7 +46,7 @@ class BrowserEditorSession:
     label: str
     connected_at: datetime
     last_seen: datetime
-    requests: Queue[PendingAgentRequest] = field(default_factory=Queue)
+    requests: Queue[PendingAgentRequest | None] = field(default_factory=Queue)
 
 
 @dataclass
@@ -115,6 +117,8 @@ def _disconnect_session_unlocked(session_id: str, message: str) -> bool:
     session = _sessions.pop(session_id, None)
     if not session:
         return False
+    # Wake the long poll rather than keeping the local service alive after quit.
+    session.requests.put(None)
 
     for request in _pending_requests.values():
         if request.session_id != session_id or request.response_ready.is_set():
@@ -132,6 +136,12 @@ def _disconnect_session_unlocked(session_id: str, message: str) -> bool:
         message=message,
     )
     return True
+
+
+def disconnect_browser_editors() -> None:
+    with _lock:
+        for session_id in list(_sessions):
+            _disconnect_session_unlocked(session_id, "Mauth Studio closed.")
 
 
 def _prune_sessions_unlocked() -> None:
@@ -408,6 +418,7 @@ def _dispatch_to_browser(kind: str, payload: dict[str, Any]) -> tuple[int, dict[
 
         session = active_sessions[0]
         request.session_id = session.session_id
+        request.deadline = monotonic() + _request_timeout_seconds(kind)
         _pending_requests[request.request_id] = request
         session.requests.put(request)
         _append_event_unlocked(
@@ -417,7 +428,7 @@ def _dispatch_to_browser(kind: str, payload: dict[str, Any]) -> tuple[int, dict[
             data={"kind": kind},
         )
 
-    if not request.response_ready.wait(timeout=_request_timeout_seconds(kind)):
+    if not request.response_ready.wait(timeout=max(0, request.deadline - monotonic())):
         with _lock:
             _pending_requests.pop(request.request_id, None)
             _append_event_unlocked(
@@ -444,6 +455,8 @@ def _dispatch_to_browser(kind: str, payload: dict[str, Any]) -> tuple[int, dict[
 
 
 def _request_timeout_seconds(kind: str) -> int:
+    if kind == "connection.check":
+        return 3
     if kind in {"actions.apply", "document.create", "document.open", "document.close", "pdf.export", "pdf.read"}:
         return MUTATION_REQUEST_TIMEOUT_SECONDS
     return REQUEST_TIMEOUT_SECONDS
@@ -525,8 +538,13 @@ def poll_browser_requests(
         return _json_response(200, {"request": None})
 
     with _lock:
-        if session_id in _sessions:
-            _sessions[session_id].last_seen = _now()
+        if request is None or _sessions.get(session_id) is not session:
+            return _json_response(200, {"request": None})
+        # A stalled editor can resume after the caller has received a 504.
+        # A queued mutation must not begin after its deadline.
+        if _pending_requests.get(request.request_id) is not request or monotonic() >= request.deadline:
+            return _json_response(200, {"request": None})
+        session.last_seen = _now()
         _append_event_unlocked(
             "request.delivered",
             actor=session_id,
@@ -582,6 +600,17 @@ def respond_to_agent_request(payload: dict[str, Any] = JSON_BODY) -> JSONRespons
         )
 
     return _json_response(200, {"success": True})
+
+
+@agent_router.get("/connection")
+def check_editor_connection() -> JSONResponse:
+    # A registered session can be stale. Require a live reply without requesting a document.
+    status_code, body = _dispatch_to_browser("connection.check", {})
+    if status_code != 200:
+        return _json_response(status_code, body)
+    if body.get("success") is not True or body.get("editor") != "mauth-studio":
+        return _json_response(502, _error_body("INVALID_EDITOR_REPLY", "The editor did not confirm the connection."))
+    return _json_response(200, {"success": True, "editor": "mauth-studio"})
 
 
 @agent_router.get("/snapshot")
@@ -867,6 +896,7 @@ def mauth_agent_discovery() -> dict[str, Any]:
         "canonicalContract": "http",
         "docs": "/agent-docs",
         "endpoints": {
+            "connection": "/api/agent/current/connection",
             "snapshot": "/api/agent/current/snapshot",
             "pdfExport": "/api/agent/current/pdf/export",
             "pdfRead": "/api/agent/current/pdf/read",

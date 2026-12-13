@@ -37,7 +37,7 @@ function formatShortDateTime(value: unknown) {
 function draftBackupStatusSummary(status: DraftAutosaveStatus, message: string) {
   if (status === "saving") return "backing up draft";
   if (status === "saved") return message.replace(/^Autosaved draft/, "draft backed up").replace(/^Autosaved/, "draft backed up");
-  if (status === "unavailable") return "browser backup only";
+  if (status === "unavailable") return "disk backup unavailable";
   if (status === "loading") return "loading draft backup";
   if (status === "error") return "draft backup error";
   return message.replace(/^Draft autosave/, "Draft backup") || "draft backup ready";

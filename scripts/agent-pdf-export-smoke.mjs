@@ -18,7 +18,12 @@ const match = option("--title-contains");
 const client = new Client({ name: "mauth-native-pdf-smoke", version: "1.0.0" });
 const transport = new StdioClientTransport(
   connector
-    ? { command: connector, args: [], stderr: "pipe" }
+    ? {
+        command: connector,
+        args: [],
+        stderr: "pipe",
+        ...(process.env.MAUTH_DESKTOP_USER_DATA ? { env: { MAUTH_DESKTOP_USER_DATA: process.env.MAUTH_DESKTOP_USER_DATA } } : {}),
+      }
     : { command: process.execPath, args: [path.join(root, "scripts/mauth-agent-mcp.mjs")], stderr: "pipe" },
 );
 const call = async (name, args) => {

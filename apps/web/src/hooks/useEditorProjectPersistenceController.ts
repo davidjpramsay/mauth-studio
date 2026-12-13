@@ -6,7 +6,6 @@ import { useDraftAutosaveController } from "@/hooks/useDraftAutosaveController";
 import { useEditorAutosaveSnapshotController } from "@/hooks/useEditorAutosaveSnapshotController";
 import { useProjectFileStatus, type DraftAutosaveStatus } from "@/hooks/useProjectFileStatus";
 import { type ProjectFilesStatus, type ProjectSaveConflict } from "@/hooks/useProjectFilesController";
-import { useUnsavedChangesBeforeUnloadController } from "@/hooks/useUnsavedChangesBeforeUnloadController";
 import { saveStorageAutosave } from "@/lib/api";
 import type { AutosavedEditorSnapshot } from "@/lib/editorAppPersistence";
 import { editorDocumentFingerprint, persistCurrentDraft } from "@/lib/editorApplicationRuntime";
@@ -76,6 +75,7 @@ export function useEditorProjectPersistenceController({
   logosRef,
   editorDocumentOpenRef,
   cleanUnsavedDocumentFingerprint,
+  activeProject,
   projectFiles,
   projectFilesStatus,
   projectFilesMessage,
@@ -107,6 +107,7 @@ export function useEditorProjectPersistenceController({
   const { activeProjectFilePathRef, activeProjectFileRevisionRef } = activeProjectFileStateController;
 
   const currentDraftSnapshotForStorage = useEditorAutosaveSnapshotController({
+    activeProject,
     frontMatterRef,
     questionsRef,
     sectionHeadingsRef,
@@ -144,6 +145,7 @@ export function useEditorProjectPersistenceController({
     [documentFlowRef, formattingConfigRef, frontMatterRef, logosRef, questionsRef, sectionHeadingsRef],
   );
   const draftChangeKey = editorDraftChangeKey({
+    activeProject,
     documentOpen: editorDocumentOpen,
     activeProjectFilePath,
     activeProjectFileRevision,
@@ -181,12 +183,6 @@ export function useEditorProjectPersistenceController({
     cleanUnsavedDocumentFingerprint,
     draftAutosaveStatus,
     draftAutosaveMessage,
-  });
-  useUnsavedChangesBeforeUnloadController({
-    editorDocumentOpen,
-    fileOperationBusy: projectFileStatusController.fileOperationBusy,
-    hasUnsavedProjectChanges: projectFileStatusController.hasUnsavedProjectChanges,
-    hasUnsavedDraftChanges: projectFileStatusController.hasUnsavedDraftChanges,
   });
 
   return {

@@ -73,7 +73,7 @@ Then build, notarize, upload, verify, and publish with:
 pnpm macos:ship
 ```
 
-`macos:ship` fails closed unless the current branch is clean `main`, `HEAD` exactly matches `origin/main`, release notes exist, the version/tag is unused or belongs to a resumable draft targeting the same commit, and Apple/GitHub credentials are available. Its preflight makes a live, read-only `notarytool history` request, so a missing Keychain profile or rejected Apple credential fails before the quality gate and release build. It runs the full quality gate before the release build, creates a draft GitHub prerelease, uploads the DMG, ZIP, `latest-mac.yml`, and ZIP blockmap, verifies remote names, sizes, and available SHA-256 digests, and only then publishes the prerelease. A failed build or upload leaves no public partial release; an upload failure after draft creation leaves a resumable draft.
+`macos:ship` fails closed unless the current branch is clean `main`, `HEAD` exactly matches `origin/main`, release notes exist, the version/tag is unused or belongs to a resumable draft targeting the same commit, and Apple/GitHub credentials are available. Its preflight makes a live, read-only `notarytool history` request, so a missing Keychain profile or rejected Apple credential fails before the quality gate and release build. It runs the full quality gate before the release build, creates a draft GitHub prerelease, uploads the DMG, ZIP, `latest-mac.yml`, and ZIP blockmap, requires matching remote names, sizes, and SHA-256 digests, and only then publishes the prerelease. It rechecks the clean, pushed commit and draft target before publication. A failed build or upload leaves no public partial release; an upload failure after draft creation leaves a resumable draft.
 
 ## Verification
 
@@ -97,11 +97,13 @@ Before sharing a release, also test the downloaded artifact on a clean Apple Sil
 4. Create, save, close, reopen, print, and export a disposable document.
 5. Open an external documents folder and confirm no unrelated files are copied.
 6. Save a `.mauth` document, confirm Finder uses the portrait Mauth document icon, and press Spacebar to verify the title, assessment summary, and marks render without launching Mauth.
-7. Choose **Help > Set Up Codex or Claude...**, configure a disposable agent client, and run the shown connection test without a source checkout.
+7. Choose **Help > Set Up Codex or Claude...**. With disposable assistant settings, confirm an absent entry is **Not configured**, a stale path is **Not ready**, and the correct path reaches **Ready** on **Check again** without a source checkout. Only the verified state should offer **Copy example prompt**.
 8. Confirm an unauthenticated request to `/api/agent/current/snapshot` is rejected.
 9. Quit and cold-launch the app, confirm the restrained loading state appears promptly, and verify it is replaced by the editor without a blank window or extra document tab.
 
 For local rebuilt-app checkpoints, also verify document listing through the installed connector, not only API health and an initial editor snapshot. macOS can require renewed Documents-folder permission after an ad-hoc code signature changes. A directory read may wait for that native prompt while health stays available; an agent request waiting on it can time out. Have the teacher answer the macOS prompt, preserve the selected folder and recovered drafts, then rerun the doctor and installed connector smoke. Do not reset privacy permissions or replace documents to clear the wait.
+
+Run `MAUTH_PACKAGED_APP="$HOME/Applications/Mauth Studio.app" pnpm smoke:packaged-agent-setup` for isolated setup, recovery and authoring checks. Add `--existing-codex` to verify an existing user registration against the installed bundle with an empty, isolated Mauth profile. The `--missing-launcher` case requires a separate disposable, locally signed installation built without the launcher. Never remove files from the teacher's installation to simulate a fault.
 
 ## Agent Authentication
 

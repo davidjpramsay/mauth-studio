@@ -96,6 +96,37 @@ test("available updates ask before downloading", async () => {
   assert.equal(controller.getState().status, "downloading");
 });
 
+test("a manual check and Later suppress the startup prompt but keep notes for the menu", async () => {
+  const { controller, dialogs, updater, timers } = updaterHarness({ dialogResponses: [1, 0] });
+  controller.scheduleAutomaticCheck();
+  await controller.checkManually();
+  updater.emit("update-available", { version: "0.1.6", releaseNotes: "Assistant setup." });
+  await flushEvents();
+  timers[0].callback();
+  await flushEvents();
+  assert.equal(dialogs.length, 1);
+  assert.equal(updater.checkCalls, 1);
+  assert.equal(updater.downloadCalls, 0);
+  controller.menuItem().click();
+  await flushEvents();
+  assert.equal(dialogs[1].detail, "Assistant setup.");
+  assert.equal(updater.downloadCalls, 1);
+});
+
+test("a failed download can be retried by manually checking for the same release", async () => {
+  const { controller, dialogs, updater } = updaterHarness({ dialogResponses: [0, 0, 1] });
+  const info = { version: "0.1.6" };
+  updater.emit("update-available", info);
+  await flushEvents();
+  updater.emit("error", new Error("Connection interrupted"));
+  await flushEvents();
+  await controller.checkManually();
+  updater.emit("update-available", info);
+  await flushEvents();
+  assert.equal(dialogs[2].title, "Mauth Studio update available");
+  assert.equal(updater.downloadCalls, 1);
+});
+
 test("downloaded updates wait for an explicit restart", async () => {
   const { controller, dialogs, updater } = updaterHarness({ dialogResponses: [1, 0] });
   updater.emit("update-downloaded", { version: "0.1.1" });

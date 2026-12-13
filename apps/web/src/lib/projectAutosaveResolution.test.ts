@@ -74,6 +74,26 @@ test("an autosave at the current revision keeps its draft and clean disk fingerp
   assert.equal(result.conflict, null);
 });
 
+test("an autosave is compared to its own folder, not the last folder visited", async () => {
+  const owner = { ...project, documentsPath: "/school-one" };
+  const snapshot = { activeProject: owner, activeProjectFilePath: "Exam.mauth", activeProjectFileRevision: 5, fingerprint: "unsaved" };
+  const result = await resolveProjectAutosaveAgainstFile(
+    snapshot,
+    runtime({
+      activeProject: { ...project, documentsPath: "/school-two" },
+      getDefaultProject: async () => assert.fail("must not read the default project"),
+      getProjectFile: async (folder, name) => {
+        assert.equal(folder, owner);
+        assert.equal(name, "Exam.mauth");
+        return { content: JSON.stringify({ fingerprint: "saved" }), revision: 5 };
+      },
+    }),
+  );
+  assert.equal(result.project, owner);
+  assert.equal(result.snapshot, snapshot);
+  assert.equal(result.cleanFingerprint, "saved");
+});
+
 test("a clean stale autosave advances to the newer disk document and revision", async () => {
   const snapshot = {
     fingerprint: "base",

@@ -4,6 +4,7 @@ import type { EditorHistoryState } from "@/hooks/useEditorHistoryController";
 import type { HeaderSaveStatus } from "@/hooks/useProjectFileStatus";
 import type { ProjectSaveConflict } from "@/hooks/useProjectFilesController";
 import type { EditorDocumentState, EditorHistorySnapshot } from "@/lib/editorApplicationRuntime";
+import { parentTestPath, testPathFromProjectPath } from "./projectFiles.ts";
 
 export interface EditorDocumentTabNavigation {
   activeQuestionId: string;
@@ -65,6 +66,35 @@ export function documentTabIdentity(tab: Pick<EditorDocumentTab, "project" | "fi
   return tab.filePath ? savedDocumentTabId(tab.project?.documentsPath ?? tab.project?.id, tab.filePath) : null;
 }
 
+// The filename is usually enough. For duplicates, work up from the parent
+// folder to find a distinguishing name, even under two identical subfolders.
+export function documentTabFolderHints(tabs: readonly EditorDocumentTab[]) {
+  const groups = new Map<string, { id: string; folders: string[] }[]>();
+  const hints = new Map<string, string>();
+  for (const tab of tabs) {
+    if (!tab.filePath) continue;
+    const group = groups.get(tab.title) ?? [];
+    const root = tab.project?.documentsPath ?? tab.project?.name ?? "";
+    const parent = parentTestPath(testPathFromProjectPath(tab.filePath) ?? tab.filePath);
+    group.push({ id: tab.id, folders: [root, parent].join("/").split(/[\\/]/).filter(Boolean).reverse() });
+    groups.set(tab.title, group);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const entry of group) {
+      const folder = entry.folders.find((name, depth) => group.every((other) => other === entry || other.folders[depth] !== name));
+      if (folder || entry.folders.length) hints.set(entry.id, folder ?? entry.folders.slice().reverse().join("/"));
+    }
+  }
+  return hints;
+}
+
+// A tab keeps its id across Save As, moves and deletes. Its old path is free
+// to open again, but the new tab must not take that id away from its owner.
+export function availableDocumentTabId(tabs: readonly Pick<EditorDocumentTab, "id">[], preferredId: string, createId?: () => string) {
+  return tabs.some((tab) => tab.id === preferredId) ? draftDocumentTabId(createId) : preferredId;
+}
+
 export function hydratedDocumentTabId(
   session: PersistedEditorDocumentTabsSession | null,
   { filePath, projectId, documentsPath, createDraftId = () => crypto.randomUUID() }: HydratedDocumentTabIdOptions,
@@ -85,7 +115,7 @@ export function hydratedDocumentTabId(
     return draftDocumentTabId(createDraftId);
   }
 
-  return savedDocumentTabId(documentsPath ?? projectId, filePath);
+  return availableDocumentTabId(session?.tabs ?? [], savedDocumentTabId(documentsPath ?? projectId, filePath), createDraftId);
 }
 
 export function nextActiveDocumentTabId(tabs: readonly EditorDocumentTab[], closingTabId: string) {
@@ -154,7 +184,7 @@ export function documentTabsPersistencePlan(
   const currentIdentity = safeCurrentTab ? documentTabIdentity(safeCurrentTab) : null;
   const tabs = safeCurrentTab
     ? upsertDocumentTab(
-        restoredTabs.filter((tab) => !currentIdentity || documentTabIdentity(tab) !== currentIdentity),
+        restoredTabs.filter((tab) => tab.id === safeCurrentTab.id || !currentIdentity || documentTabIdentity(tab) !== currentIdentity),
         safeCurrentTab,
       )
     : restoredTabs;

@@ -201,6 +201,22 @@ def test_requests_keep_their_original_folder_after_another_file_is_opened(worksp
     assert json.loads(response.json()["content"])["frontMatter"]["assessmentTitle"] == "First"
     assert workspace.documents_dir == second.parent
 
+    metadata = {"importedLegacyTests": True}
+    current_project = workspace.get_project(workspace.DEFAULT_PROJECT_ID)
+    updated = TestClient(app).put(
+        "/api/storage/projects/local-project",
+        params={"documentsPath": original_project["documentsPath"]},
+        json={"metadata": metadata},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["documentsPath"] == original_project["documentsPath"]
+    assert (
+        workspace.for_documents_folder(str(first.parent)).get_project(workspace.DEFAULT_PROJECT_ID)["metadata"]
+        == metadata
+    )
+    assert workspace.get_project(workspace.DEFAULT_PROJECT_ID) == current_project
+    assert workspace.documents_dir == second.parent
+
 
 def test_concurrent_revision_saves_accept_only_one_writer(tmp_path):
     service = storage.FileProjectStorage(tmp_path)

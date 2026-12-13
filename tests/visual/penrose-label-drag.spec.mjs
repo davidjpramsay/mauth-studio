@@ -24,9 +24,17 @@ async function setup(page, draft) {
   await expect(diagramFor(page)).toHaveAttribute("data-mauth-print-render-state", "ready");
   return requests;
 }
+// On a narrow screen the preview can scroll independently of its SVG.
+function labelBox(label) {
+  return label.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const frame = node.closest(".penrose-diagram").getBoundingClientRect();
+    return { x, y, width, height, relativeX: x - frame.x, relativeY: y - frame.y };
+  });
+}
 async function drag(page, label, dx, dy) {
   await label.scrollIntoViewIfNeeded();
-  const box = await label.boundingBox();
+  const box = await labelBox(label);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 8 });
@@ -65,9 +73,9 @@ for (const width of [1440, 900]) {
       const initialOffset = (await configs(page))[0].options.labelOffsets?.[id];
       const before = await drag(page, label, dx, dy);
       await expect.poll(async () => (await configs(page))[0].options.labelOffsets?.[id]).not.toEqual(initialOffset);
-      const after = await label.boundingBox();
-      expect(after.x - before.x).toBeCloseTo(dx, 0);
-      expect(after.y - before.y).toBeCloseTo(dy, 0);
+      const after = await labelBox(label);
+      expect(after.relativeX - before.relativeX).toBeCloseTo(dx, 0);
+      expect(after.relativeY - before.relativeY).toBeCloseTo(dy, 0);
       expect(await geometry(diagram)).toEqual(originalGeometry);
     }
     expect(requests.length).toBe(count); // Label-only moves must not rerun the solver.
@@ -170,23 +178,30 @@ test("structured Penrose labels retain hidden answers and support keyboard and r
   await expect(labelFor(diagram, "relationship_shared.text")).toHaveAttribute("data-label-offset-x", String(sharedOffset[0]));
   await expect(labelFor(diagram, "relationship_answer.text")).toHaveAttribute("data-label-offset-x", "0");
   await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
+  await expect(labelFor(diagram, "relationship_answer.text")).toHaveCount(0);
+  await expect(labelFor(diagram, "relationship_shared.text")).toHaveAttribute("data-label-offset-x", String(sharedOffset[0]));
   await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
   const label = labelFor(diagram, "A.labelText");
-  await label.focus();
+  await expect(label).toBeVisible();
   const offset = (await configs(page))[0].options.labelOffsets["A.labelText"];
   // A can already be at the right frame boundary after the pointer move.
-  await page.keyboard.press("ArrowLeft");
+  await label.press("ArrowLeft");
   await expect.poll(async () => (await configs(page))[0].options.labelOffsets["A.labelText"][0]).toBeLessThan(offset[0]);
   await expect(label).toBeFocused();
   await expect(page.locator(".diagram-label-feedback")).toHaveCSS("outline-style", "dashed");
-  await page.keyboard.press("Home");
+  await label.press("Home");
   await expect.poll(async () => (await configs(page))[0].options.labelOffsets["A.labelText"]).toEqual([0, 0]);
   await drag(page, label, 2000, -2000);
   await expect(diagram.locator(":scope > svg")).toBeVisible();
-  const frame = await diagram.locator(":scope > svg").boundingBox();
-  const bounded = await label.boundingBox();
-  expect(bounded.x + bounded.width).toBeLessThanOrEqual(frame.x + frame.width);
-  expect(bounded.y).toBeGreaterThanOrEqual(frame.y);
+  await expect.poll(async () => (await configs(page))[0].options.labelOffsets["A.labelText"]).not.toEqual([0, 0]);
+  await expect(async () => {
+    const frame = await diagram.locator(":scope > svg").boundingBox();
+    const bounded = await label.boundingBox();
+    expect(frame).not.toBeNull();
+    expect(bounded).not.toBeNull();
+    expect(bounded.x + bounded.width).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(bounded.y).toBeGreaterThanOrEqual(frame.y);
+  }).toPass({ timeout: 5000 });
   await page.getByRole("button", { name: /^Question 1\. Click/ }).dblclick();
   const header = page
     .locator('[data-panel-region="header"]')

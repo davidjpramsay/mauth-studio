@@ -10,7 +10,7 @@ open ~/Applications/Mauth\ Studio.app
 
 The app owns its dynamic local port and sidecar. No Terminal windows need to remain open. For source development use `pnpm macos:dev`; lower-level browser runtimes remain diagnostic paths.
 
-For a signed installed app, choose **Help > Set Up Codex or Claude...** and copy the one-time client setup. No source checkout or Node installation is required. Source developers can run:
+Choose **Help > Set Up Codex or Claude...** and follow the step for your assistant. The `mauth://connection/editor` resource checks the live editor without reading a document. No source checkout or Node installation is required. Source developers can run:
 
 ```bash
 pnpm agent:doctor
@@ -27,6 +27,7 @@ MAUTH_WEB_URL=http://127.0.0.1:5174 pnpm agent:doctor
 `/api/agent/*` requests require the bearer token from the private runtime manifest. The supplied doctor, MCP wrapper, and smoke tooling attach it automatically. Do not copy the token into a persistent Claude/Codex configuration; it changes every time Mauth starts. Development APIs fail closed if their token is absent.
 
 ```text
+GET  /api/agent/current/connection
 GET  /api/agent/current/snapshot?documentId=optional-open-document-id
 GET  /api/agent/current/documents?folderPath=optional&recursive=true
 POST /api/agent/current/documents/create

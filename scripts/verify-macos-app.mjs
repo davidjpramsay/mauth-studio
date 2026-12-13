@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { agentSetupHelperPath } from "../desktop/platform-paths.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distribution = process.argv.includes("--distribution");
@@ -35,6 +36,10 @@ if (!fs.existsSync(appBundle)) {
 
 if (!fs.existsSync(connector) || !(fs.statSync(connector).mode & 0o111)) {
   console.error(`The executable Mauth Agent Connector is missing from the app bundle: ${connector}`);
+  process.exit(1);
+}
+if (!fs.existsSync(agentSetupHelperPath(path.join(appBundle, "Contents", "Resources"), true))) {
+  console.error("The assistant setup helper is missing from the app bundle.");
   process.exit(1);
 }
 if (!fs.existsSync(sidecar) || !(fs.statSync(sidecar).mode & 0o111)) {

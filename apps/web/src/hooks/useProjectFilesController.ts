@@ -69,7 +69,7 @@ export function useProjectFilesController<TLegacySavedTest extends LegacySavedTe
           });
         }
 
-        project = await updateProject(project.id, {
+        project = await updateProject(project, {
           metadata: {
             ...project.metadata,
             [LEGACY_SAVED_TESTS_MIGRATED_AT_KEY]: new Date().toISOString(),
@@ -77,16 +77,15 @@ export function useProjectFilesController<TLegacySavedTest extends LegacySavedTe
           },
         });
         filesResponse = await listProjectFiles(project);
-        setProjectFilesMessage(migrationPlan.imports.length ? `Imported ${migrationPlan.imports.length} existing tests` : "");
-      } else {
-        setProjectFilesMessage("");
       }
 
       if (activeProjectRef.current !== sourceProject) return;
+      setProjectFilesMessage(migrationPlan.imports.length ? `Imported ${migrationPlan.imports.length} existing tests` : "");
       setActiveProject(project);
       setProjectFiles(filesResponse.files);
       setProjectFilesStatus("ready");
     } catch (error) {
+      if (activeProjectRef.current !== sourceProject) return;
       setProjectFilesStatus("error");
       setProjectFilesMessage(projectFilesUnavailableMessage(error));
     }
@@ -126,14 +125,9 @@ export function useProjectFilesController<TLegacySavedTest extends LegacySavedTe
       });
       return;
     }
+    // The opening effect above owns hydration and the initial folder read.
     setFileManagerOpen(true);
-    if (!storageHydrated) {
-      setProjectFilesStatus("loading");
-      setProjectFilesMessage("Loading files");
-      return;
-    }
-    void refreshProjectFiles();
-  }, [refreshProjectFiles, storageHydrated]);
+  }, []);
 
   const ensureProject = useCallback(async () => {
     const project = activeProject ?? (await getDefaultProject());

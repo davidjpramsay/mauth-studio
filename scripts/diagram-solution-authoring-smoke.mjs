@@ -365,7 +365,14 @@ async function main() {
   const api = spawn("uv", ["run", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", String(apiPort)], {
     cwd: path.join(ROOT, "apps/api"),
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, MAUTH_AGENT_TOKEN: "", MAUTH_UNSAFE_ALLOW_UNAUTHENTICATED: "1", MAUTH_DOCUMENTS_ROOT: workspaceRoot },
+    env: {
+      ...process.env,
+      MAUTH_AGENT_TOKEN: "",
+      MAUTH_UNSAFE_ALLOW_UNAUTHENTICATED: "1",
+      MAUTH_DOCUMENTS_ROOT: path.join(workspaceRoot, "documents"),
+      MAUTH_WORKSPACE_STATE_ROOT: path.join(workspaceRoot, "state"),
+      MATH_APP_STORAGE_ROOT: path.join(workspaceRoot, "legacy"),
+    },
   });
   api.stdout.on("data", (chunk) => apiLogs.push(chunk.toString()));
   api.stderr.on("data", (chunk) => apiLogs.push(chunk.toString()));
@@ -402,7 +409,7 @@ async function main() {
     await page.goto(webUrl);
     await page.getByRole("button", { name: "Manual editor mode" }).click();
 
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     const questionSolutionStatus = page.locator('[data-solution-scope-anchor="q:q-diagram"]').first();
     await questionSolutionStatus.waitFor();
     assert.equal(
@@ -417,13 +424,18 @@ async function main() {
       "Element-level diagram answers should not recolour the entire shared diagram.",
     );
     await page.screenshot({ path: path.join(outputDir, "shared-diagram-solution-ready.png"), fullPage: false });
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
 
     const rootPanel = page.locator(`.editor-pane [data-scroll-anchor="${ROOT_DIAGRAM_ANCHOR}"]`).first();
     await rootPanel.waitFor();
-    const rootComplete = rootPanel.getByRole("button", { name: "Complete in solutions" });
-    await rootComplete.waitFor();
-    await rootComplete.click();
+    const openSolutionCopy = async (panel) => {
+      await panel
+        .getByRole("button", { name: /Edit .*diagram.* settings/i })
+        .first()
+        .click();
+      await page.locator(".selection-inspector-pane").getByRole("button", { name: "Create solution copy" }).click();
+    };
+    await openSolutionCopy(rootPanel);
 
     let snapshot = await waitForDraft(
       page,
@@ -436,19 +448,19 @@ async function main() {
       const status = document.querySelector('[data-solution-scope-anchor="q:q-diagram"]');
       return status?.getAttribute("data-solution-scope-status") === "warning" && status.getAttribute("title")?.includes("still matches");
     });
-    await page.getByRole("radio", { name: "Student" }).click();
-    await rootPanel.getByRole("button", { name: "Complete in solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
+    await openSolutionCopy(rootPanel);
     snapshot = await waitForDraft(
       page,
       (draft) => rootDiagrams(draft).length === 2,
       "Reopening a root solution diagram must not create a duplicate.",
     );
     assert.equal(rootDiagrams(snapshot).length, 2);
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
 
     const nestedPanel = page.locator(`.editor-pane [data-scroll-anchor="${NESTED_DIAGRAM_ANCHOR}"]`).first();
     await nestedPanel.waitFor();
-    await nestedPanel.getByRole("button", { name: "Complete in solutions" }).click();
+    await openSolutionCopy(nestedPanel);
     snapshot = await waitForDraft(
       page,
       (draft) => nestedDiagrams(draft).length === 2 && nestedDiagrams(draft).some((block) => block.visibility === "solution"),
@@ -532,14 +544,14 @@ async function main() {
       "The graph function inspector should return an answer curve to the Solutions layer.",
     );
     await page.screenshot({ path: path.join(outputDir, "graph2d-solution-function.png"), fullPage: false });
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       (anchor) =>
         !document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}/gf:1"]`) &&
         !document.querySelector('.preview-pane [data-mauth-graph-function-index="1"]'),
       GRAPH_2D_DIAGRAM_ANCHOR,
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await solutionFunctionAnchor.waitFor();
     await solutionCurve.waitFor();
 
@@ -561,12 +573,12 @@ async function main() {
       (draft) => graph2dDiagram(draft)?.graphConfig?.features?.[0]?.solutionOnly === true,
       "The graph feature inspector should return an answer point to the Solutions layer.",
     );
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       (anchor) => !document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}/gfeat:0"]`),
       GRAPH_2D_DIAGRAM_ANCHOR,
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await graphFeatureAnchor.waitFor();
 
     const vectorPanel = page.locator(`.editor-pane [data-scroll-anchor="${VECTOR_DIAGRAM_ANCHOR}"]`).first();
@@ -620,7 +632,7 @@ async function main() {
     );
     assert.match(solutionVectorColor.toLowerCase(), /#1d4ed8|rgb\(29,\s*78,\s*216\)/, "Solution vector should render in solution blue.");
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([anchor, vectorId]) => {
         const editorPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}"]`);
@@ -630,7 +642,7 @@ async function main() {
       },
       [VECTOR_DIAGRAM_ANCHOR, solutionVector.id],
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await solutionVectorPreview.waitFor();
 
     const geometryPanel = page.locator(`.editor-pane [data-scroll-anchor="${GEOMETRY_DIAGRAM_ANCHOR}"]`).first();
@@ -665,7 +677,7 @@ async function main() {
     assert.ok(solutionPoint?.id, "Solution geometry point should retain a stable id.");
 
     const solutionPointPreview = page.locator(
-      `.preview-pane [data-mauth-geometry2d-kind="point"][data-mauth-geometry2d-id="${solutionPoint.id}"]`,
+      `.preview-pane svg [data-mauth-geometry2d-kind="point"][data-mauth-geometry2d-id="${solutionPoint.id}"]`,
     );
     await solutionPointPreview.waitFor();
     const solutionStroke = await solutionPointPreview.evaluate(
@@ -673,7 +685,7 @@ async function main() {
     );
     assert.match(solutionStroke.toLowerCase(), /#1d4ed8|rgb\(29,\s*78,\s*216\)/, "Solution geometry point should render in solution blue.");
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([anchor, pointId]) => {
         const editorPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}"]`);
@@ -684,7 +696,7 @@ async function main() {
       },
       [GEOMETRY_DIAGRAM_ANCHOR, solutionPoint.id],
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await solutionPointPreview.waitFor();
 
     const graph3dPanel = page.locator(`.editor-pane [data-scroll-anchor="${GRAPH_3D_DIAGRAM_ANCHOR}"]`).first();
@@ -721,11 +733,12 @@ async function main() {
     assert.ok(solution3dPoint?.id, "Solution 3D point should retain a stable id.");
     const solution3dRow = graph3dPanel.locator('[data-graph3d-item-kind="point"][data-solution-only="true"]').first();
     await solution3dRow.getByText("Solution", { exact: true }).waitFor();
-    const graph3dSolutionToggle = solution3dRow.getByRole("checkbox", { name: /point .* show in solutions only/i });
+    await solution3dRow.getByRole("button", { name: /Edit point .* settings/i }).click();
+    const graph3dSolutionToggle = graphInspector.getByRole("checkbox", { name: /show in solutions only/i });
     assert.equal(await graph3dSolutionToggle.isChecked(), true);
-    await solution3dRow.getByLabel("x", { exact: true }).fill("2");
-    await solution3dRow.getByLabel("y", { exact: true }).fill("1");
-    await solution3dRow.getByLabel("z", { exact: true }).fill("1");
+    await solution3dRow.getByLabel("Point 2 x", { exact: true }).fill("2");
+    await solution3dRow.getByLabel("Point 2 y", { exact: true }).fill("1");
+    await solution3dRow.getByLabel("Point 2 z", { exact: true }).fill("1");
     snapshot = await waitForDraft(
       page,
       (draft) => graph3dDiagram(draft)?.graphConfig?.data?.points?.[1]?.coords?.join(",") === "2,1,1",
@@ -789,7 +802,7 @@ async function main() {
     const shared3dSolutionsBox = await shared3dLabel.boundingBox();
     assert.ok(shared3dSolutionsBox, "Shared 3D point should render in Solutions mode.");
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([anchor, pointId]) => {
         const editorPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}"]`);
@@ -812,7 +825,7 @@ async function main() {
       Math.abs(shared3dStudentBox.x - shared3dSolutionsBox.x) < 1 && Math.abs(shared3dStudentBox.y - shared3dSolutionsBox.y) < 1,
       "Hiding a solution 3D point should not reframe the shared diagram.",
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await solution3dLabel.waitFor();
 
     const statsPanel = page.locator(`.editor-pane [data-scroll-anchor="${STATS_DIAGRAM_ANCHOR}"]`).first();
@@ -916,7 +929,7 @@ async function main() {
     );
     await page.screenshot({ path: path.join(outputDir, "image-solution-annotation.png"), fullPage: false });
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([anchor, annotationId]) => {
         const editorPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}"]`);
@@ -928,7 +941,7 @@ async function main() {
       },
       [IMAGE_DIAGRAM_ANCHOR, solutionImageAnnotation.id],
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await imageAnnotationPreview.waitFor();
 
     await statsPanel.scrollIntoViewIfNeeded();
@@ -959,7 +972,7 @@ async function main() {
       "Solution statistics series should render in solution blue.",
     );
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([anchor, seriesId]) => {
         const editorPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${anchor}"]`);
@@ -971,7 +984,7 @@ async function main() {
       },
       [STATS_DIAGRAM_ANCHOR, solutionSeries.id],
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await solutionSeriesLine.waitFor();
 
     const penroseGeometryPanel = page.locator(`.editor-pane [data-scroll-anchor="${PENROSE_GEOMETRY_ANCHOR}"]`).first();
@@ -1054,7 +1067,7 @@ async function main() {
       .first()
       .waitFor();
 
-    await page.getByRole("radio", { name: "Student" }).click();
+    await page.getByRole("button", { name: "Switch to Student mode", exact: true }).click();
     await page.waitForFunction(
       ([geometryAnchor, networkAnchor]) => {
         const geometryPanel = document.querySelector(`.editor-pane [data-scroll-anchor="${geometryAnchor}"]`);
@@ -1068,7 +1081,7 @@ async function main() {
       },
       [PENROSE_GEOMETRY_ANCHOR, PENROSE_NETWORK_ANCHOR],
     );
-    await page.getByRole("radio", { name: "Solutions" }).click();
+    await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
     await penroseGeometryPreview.locator('[stroke="#1d4ed8"], [fill="#1d4ed8"]').first().waitFor();
 
     const screenshotPath = path.join(outputDir, "diagram-solution-authoring.png");

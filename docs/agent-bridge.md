@@ -43,6 +43,7 @@ If the bridge is unavailable in a given runtime, agents should prefer the closes
 The implemented bridge surface is local and deterministic:
 
 ```text
+GET  /api/agent/current/connection
 GET  /api/agent/current/snapshot?documentId=optional-open-document-id
 GET  /api/agent/current/documents?folderPath=optional&recursive=true
 POST /api/agent/current/documents/create
@@ -73,7 +74,9 @@ GET  /agent-docs
 
 Private API routes require `Authorization: Bearer <token>`. Electron injects that header into its own `/api/*` traffic without exposing the token to document state or renderer JavaScript. Codex and Claude wrappers read it from the runtime manifest, and the manifest is removed when the owning app quits. Health, discovery, and system-status routes stay readable for diagnostics, but they never return the token. Fixed-port API requests fail closed if `MAUTH_AGENT_TOKEN` is missing. The explicit `MAUTH_UNSAFE_ALLOW_UNAUTHENTICATED=1` override is for isolated test fixtures, never real teacher data.
 
-The browser registers when the editor loads and unregisters with a beacon-safe request on normal page exit. Unregistering removes the session and releases requests assigned to it immediately. A crashed browser still falls back to the server-side session TTL.
+The browser registers after recovery and tab hydration and unregisters on page exit. Unregistering releases its pending requests and wakes a waiting poll. The standalone service also wakes polls when its parent exits. A crashed browser still falls back to the server-side session TTL.
+
+Queued requests that time out before delivery are not dispatched later. A timeout does not undo a request the editor already received. Inspect the target document before retrying a mutation and reuse its idempotency key.
 
 The browser treats a missing registration route or an authentication/permission response as an incompatible runtime and stops that bridge loop, avoiding repeated requests against a stale API. A lost registered session is recoverable and registers again. Temporary network failures retry with bounded exponential backoff. A late browser acknowledgement rejected with `404 BRIDGE_TIMEOUT` means only that the request has expired: the editor continues polling in the same session without replaying its handler or resending its response. Other unknown 404 responses remain fatal.
 
@@ -182,7 +185,9 @@ Provider calls can be added later as optional tooling only after the local deter
 
 The signed app includes a self-contained stdio MCP connector under `Contents/Resources/agent`. It is built from the same `scripts/mauth-agent-mcp.mjs` entry point as development tooling, bundles the MCP SDK and validation dependencies, and launches with the Electron runtime already inside the app. Agent users therefore do not need Node, pnpm, a source checkout, or a separate agent-files download.
 
-Choose **Help > Set Up Codex or Claude...** for the one-time Codex, Claude Code, or Claude Desktop configuration. The saved client configuration contains only the connector command path. The connector discovers the dynamic URL and token on every launch; the token is not persisted in client configuration.
+Choose **Help > Set Up Codex or Claude...** for [assistant detection and setup](agent-local-setup.md). The connector discovers the dynamic URL and token at runtime; the token is never part of client configuration.
+
+The read-only resource `mauth://connection/editor` checks authenticated `GET /api/agent/current/connection`. It requires a live `connection.check` reply from exactly one editor within three seconds, even when no document is open. It returns only a success flag. The launcher's `--doctor` uses that same check. Neither path needs a snapshot, preview, model request or change to a teacher's document.
 
 For source development, run:
 

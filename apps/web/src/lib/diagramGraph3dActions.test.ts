@@ -13,10 +13,33 @@ import {
   graph3dElementForAuthoringLayer,
   graph3dElementTarget,
   graph3dElementWithSolutionOnly,
+  graph3dEndpointLabel,
   graph3dPerpendicularTargetOptions,
+  nextGraph3dEndpoints,
   normalizedGraph3DElements,
   updateGraph3DElement,
 } from "./diagramGraph3d.ts";
+
+test("inline 3D dimensions display their coordinates and do not default to another point", () => {
+  const [line] = normalizedGraph3DElements(
+    {
+      type: "graph3d",
+      data: { dimensions: [{ start: [0, 0, 0], end: { position: [0, -2.5, 8] } }] },
+    },
+    "dimension",
+  );
+  assert.equal(graph3dEndpointLabel(line.from), "(0, 0, 0)");
+  assert.equal(graph3dEndpointLabel(line.to), "(0, -2.5, 8)");
+  assert.equal(graph3dEndpointLabel({ id: "X" }), "X");
+  assert.equal(graph3dEndpointLabel("A"), "A");
+  assert.equal(graph3dEndpointLabel(undefined), "Select a point");
+});
+
+test("adding a dimension prefers a new pair even if the existing dimension is reversed", () => {
+  const points = [{ id: "O" }, { id: "A" }, { id: "B" }];
+  assert.deepEqual(nextGraph3dEndpoints(points, []), { from: "O", to: "A" });
+  assert.deepEqual(nextGraph3dEndpoints(points, [{ from: "A", to: "O" }]), { from: "O", to: "B" });
+});
 
 const GRAPH_3D_CONFIG: GraphConfig = {
   type: "graph3d",

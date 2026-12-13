@@ -56,6 +56,9 @@ test("MCP export captures either copy and preserves the active document, mode an
   const fixture = assessment(2);
   fixture.questions[0].contentBlocks[0].text = "Worked answer for PDF verification\n$105^\\circ$";
   const { request, errors } = await setup(page, fixture);
+  // The first debounced backup is independent of PDF export. Take the
+  // baseline after it settles, then compare every file field as before.
+  await expect.poll(async () => (await request("snapshot")).body.file.autosaveStatus).toBe("saved");
   const before = (await request("snapshot")).body;
   const student = await request("pdf.export", { copy: "student", baseSnapshotId: before.snapshotId });
   expect(student.status, JSON.stringify(student)).toBe(200);

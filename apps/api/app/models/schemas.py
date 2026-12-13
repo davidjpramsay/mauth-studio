@@ -301,6 +301,7 @@ class AutosaveRequest(BaseModel):
     documentFlow: list[dict[str, Any]] = Field(default_factory=list)
     formattingConfig: dict[str, Any] = Field(default_factory=dict)
     logo: dict[str, Any] | None = None
+    activeProject: dict[str, Any] | None = None
     activeProjectFilePath: str | None = None
     activeProjectFileRevision: int | None = None
 

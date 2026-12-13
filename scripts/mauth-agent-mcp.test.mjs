@@ -24,6 +24,7 @@ test("MCP connector publishes the complete local document and authoring contract
     await client.connect(transport);
     const result = await client.listTools();
     const resources = await client.listResources();
+    assert.ok(resources.resources.some((resource) => resource.uri === "mauth://connection/editor"));
     assert.ok(resources.resources.some((resource) => resource.uri === ACTION_CATALOG_URI));
     const catalog = await client.readResource({ uri: ACTION_CATALOG_URI });
     assert.equal(JSON.parse(catalog.contents[0].text).version, 1);

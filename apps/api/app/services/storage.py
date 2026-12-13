@@ -328,6 +328,7 @@ class FileTestStorage:
             "documentFlow": self._list(payload.get("documentFlow")),
             "formattingConfig": self._dict(payload.get("formattingConfig")),
             "logo": self._optional_dict(payload.get("logo")),
+            "activeProject": self._optional_dict(payload.get("activeProject")),
             "activeProjectFilePath": payload.get("activeProjectFilePath")
             if isinstance(payload.get("activeProjectFilePath"), str)
             else None,
@@ -1015,7 +1016,9 @@ class FileProjectStorage:
         return sorted(versions, key=lambda record: str(record.get("createdAt", "")), reverse=True)
 
     @serialized_project_operation
-    def restore_version(self, project_id: str, file_path: str, version_id: str) -> dict[str, Any]:
+    def restore_version(
+        self, project_id: str, file_path: str, version_id: str, base_revision: int | None = None
+    ) -> dict[str, Any]:
         normalized_path = safe_project_path(file_path)
         version = next(
             (item for item in self.list_versions(project_id, normalized_path) if item.get("id") == version_id), None
@@ -1030,7 +1033,7 @@ class FileProjectStorage:
                 "content": version.get("content") if isinstance(version.get("content"), str) else "",
                 "fileType": version.get("fileType"),
                 "metadata": version.get("metadata") if isinstance(version.get("metadata"), dict) else {},
-                "baseRevision": current["revision"],
+                "baseRevision": current["revision"] if base_revision is None else base_revision,
             },
         )
 

@@ -368,7 +368,7 @@ async function main() {
     await page.getByRole("button", { name: "New document" }).first().click();
     const newDocumentDialog = page.getByRole("dialog", { name: "New document" });
     await newDocumentDialog.waitFor({ state: "visible" });
-    await newDocumentDialog.getByRole("button", { name: "Close new document" }).click();
+    await newDocumentDialog.getByRole("button", { name: "Close dialog" }).click();
     await newDocumentDialog.waitFor({ state: "hidden" });
 
     await page.getByRole("button", { name: "Save current test" }).first().click();
@@ -392,10 +392,10 @@ async function main() {
       "theme toggle should restore dark mode",
     );
 
-    const solutionsMode = page.getByRole("radio", { name: "Solutions" });
-    await solutionsMode.click();
+    const modeToggle = page.getByRole("button", { name: /^Switch to (Student|Solutions) mode$/ });
+    await modeToggle.click();
     await page.getByRole("button", { name: "Print mode: Solutions" }).waitFor({ state: "visible" });
-    assert.equal(await solutionsMode.getAttribute("aria-checked"), "true", "Solutions should become the active authoring layer");
+    assert.equal(await modeToggle.getAttribute("aria-pressed"), "true", "Solutions should become the active authoring layer");
 
     const questionSolutionStatus = page.locator('[data-solution-scope-anchor="q:q-context-1"]');
     const partSolutionStatus = page.locator('[data-solution-scope-anchor="q:q-context-1/p:p-context"]');
@@ -465,10 +465,9 @@ async function main() {
     assert.match(await sharedChoicePreview.locator('[data-solution-answer="true"]').innerText(), /B\./);
     await page.locator(".app-workspace").screenshot({ path: path.join(outputDir, "shared-choice-solution-answer.png") });
 
-    const studentMode = page.getByRole("radio", { name: "Student" });
-    await studentMode.click();
+    await modeToggle.click();
     await page.getByRole("button", { name: "Print mode: Student" }).waitFor({ state: "visible" });
-    assert.equal(await studentMode.getAttribute("aria-checked"), "true", "Student should become the active authoring layer");
+    assert.equal(await modeToggle.getAttribute("aria-pressed"), "false", "Student should become the active authoring layer");
     assert.equal(await page.locator("[data-solution-scope-status]").count(), 0, "solution status controls should stay out of Student mode");
     assert.equal(
       await sharedChoiceEditor.getByRole("combobox", { name: "Choice list 1 circled answer" }).count(),
@@ -492,9 +491,18 @@ async function main() {
       .locator(`.preview-pane [data-preview-module-anchor="true"][data-scroll-anchor="${TABLE_ANCHOR}"]`)
       .first();
     await sharedTableEditor.scrollIntoViewIfNeeded();
-    await sharedTableEditor.getByRole("button", { name: "Complete in solutions" }).click();
+    const marksLabel = page
+      .locator(".editor-pane label > span")
+      .filter({ hasText: /^Marks$/ })
+      .first();
+    assert(
+      await marksLabel.evaluate((label) => label.clientHeight <= parseFloat(getComputedStyle(label).lineHeight) + 1),
+      "the question marks field should keep its label on a single line",
+    );
+    await sharedTableEditor.getByRole("button", { name: /Edit .*table.* settings/i }).click();
+    await page.locator(".selection-inspector-pane").getByRole("button", { name: "Add answers to table" }).click();
     await page.getByRole("button", { name: "Print mode: Solutions" }).waitFor({ state: "visible" });
-    assert.equal(await solutionsMode.getAttribute("aria-checked"), "true", "completing a table should switch to Solutions mode");
+    assert.equal(await modeToggle.getAttribute("aria-pressed"), "true", "completing a table should switch to Solutions mode");
 
     const firstTableAnswer = sharedTableEditor.getByRole("textbox", { name: "Table cell row 2 column 2" });
     const secondTableAnswer = sharedTableEditor.getByRole("textbox", { name: "Table cell row 2 column 3" });
@@ -537,7 +545,7 @@ async function main() {
     assert.match(await sharedTablePreview.innerText(), /4/);
     await page.locator(".app-workspace").screenshot({ path: path.join(outputDir, "shared-table-solution-entries.png") });
 
-    await studentMode.click();
+    await modeToggle.click();
     await page.getByRole("button", { name: "Print mode: Student" }).waitFor({ state: "visible" });
     assert.equal(await firstTableAnswer.inputValue(), "", "Student mode should hide the first stored table answer");
     assert.equal(await secondTableAnswer.inputValue(), "", "Student mode should hide the second stored table answer");
@@ -578,6 +586,7 @@ async function main() {
     const systemStatusDialog = page.getByRole("dialog", { name: "System status" });
     await systemStatusDialog.waitFor({ state: "visible" });
     const systemStatusText = await systemStatusDialog.innerText();
+    assert.match(systemStatusText, /Runtime\s+Unknown/i, "an older status response should not break the editor");
     assert.match(systemStatusText, /Current preview/);
     assert.match(systemStatusText, /Student/);
     assert.match(systemStatusText, /\d+ total · \d+ content · \d+ supplementary/);

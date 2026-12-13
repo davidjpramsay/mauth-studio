@@ -1007,6 +1007,7 @@ export type MauthAgentDocumentTemplate = "standard" | "exam" | "worksheet" | "no
 export type MauthAgentDocumentClosePolicy = "require-clean" | "save" | "discard";
 
 export type MauthAgentRequestKind =
+  | "connection.check"
   | "snapshot"
   | "actions.preview"
   | "actions.apply"

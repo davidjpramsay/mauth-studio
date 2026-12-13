@@ -14,9 +14,9 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "@mauth-studio/diagram-plotly": path.resolve(__dirname, "../../packages/diagram-plotly/src/index.ts"),
-      "@mauth-studio/shared": path.resolve(__dirname, "../../packages/shared/src/index.ts"),
+      "@": path.resolve(import.meta.dirname, "./src"),
+      "@mauth-studio/diagram-plotly": path.resolve(import.meta.dirname, "../../packages/diagram-plotly/src/index.ts"),
+      "@mauth-studio/shared": path.resolve(import.meta.dirname, "../../packages/shared/src/index.ts"),
     },
   },
   server: {

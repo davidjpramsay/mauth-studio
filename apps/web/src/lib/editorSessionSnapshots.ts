@@ -1,3 +1,5 @@
+import type { ProjectSummary } from "@mauth-studio/shared";
+
 export interface EditorSessionDocumentState<TFrontMatter, TQuestion, TSectionHeading, TDocumentFlow, TFormatting, TLogo> {
   frontMatter: TFrontMatter;
   questions: TQuestion[];
@@ -8,6 +10,7 @@ export interface EditorSessionDocumentState<TFrontMatter, TQuestion, TSectionHea
 }
 
 export interface EditorSessionFileState {
+  activeProject?: ProjectSummary | null;
   activeProjectFilePath?: string | null;
   activeProjectFileRevision?: number | null;
   documentOpen: boolean;
@@ -15,6 +18,7 @@ export interface EditorSessionFileState {
 
 export type EditorAutosaveSnapshot<TFrontMatter, TQuestion, TSectionHeading, TDocumentFlow, TFormatting, TLogo> =
   EditorSessionDocumentState<TFrontMatter, TQuestion, TSectionHeading, TDocumentFlow, TFormatting, TLogo> & {
+    activeProject?: ProjectSummary;
     activeProjectFilePath?: string;
     activeProjectFileRevision?: number;
     documentOpen: boolean;
@@ -33,6 +37,7 @@ export function buildEditorAutosaveSnapshot<TFrontMatter, TQuestion, TSectionHea
     sectionHeadings: document.sectionHeadings,
     documentFlow: document.documentFlow,
     formattingConfig: document.formattingConfig,
+    ...(file.activeProjectFilePath && file.activeProject ? { activeProject: file.activeProject } : {}),
     activeProjectFilePath: file.activeProjectFilePath ?? undefined,
     activeProjectFileRevision: file.activeProjectFileRevision ?? undefined,
     documentOpen: file.documentOpen,
@@ -42,9 +47,11 @@ export function buildEditorAutosaveSnapshot<TFrontMatter, TQuestion, TSectionHea
 
 export function editorDraftChangeKey({
   documentOpen,
+  activeProject,
   activeProjectFilePath,
   activeProjectFileRevision,
   documentFingerprint,
 }: EditorSessionFileState & { documentFingerprint: string }) {
-  return `${documentOpen ? "open" : "closed"}|${activeProjectFilePath ?? ""}|${activeProjectFileRevision ?? ""}|${documentFingerprint}`;
+  const owner = activeProjectFilePath && activeProject ? `${activeProject.documentsPath ?? activeProject.id}|` : "";
+  return `${documentOpen ? "open" : "closed"}|${owner}${activeProjectFilePath ?? ""}|${activeProjectFileRevision ?? ""}|${documentFingerprint}`;
 }

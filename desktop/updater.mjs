@@ -67,6 +67,7 @@ export function createDesktopUpdaterController({
   let automaticCheckScheduled = false;
   let automaticCheckTimer = null;
   let manualCheckPending = false;
+  let availableUpdate = null;
   let availablePromptVersion = null;
   let downloadedPromptVersion = null;
 
@@ -148,8 +149,11 @@ export function createDesktopUpdaterController({
 
   async function checkForUpdates(manual = false) {
     if (!enabled || state.status === "checking" || state.status === "downloading") return;
+    // A manual check can finish before the delayed startup check runs. Never
+    // show an automatic second prompt after the teacher has chosen Later.
+    if (!manual && state.status !== "idle") return;
     if (state.status === "available") {
-      await downloadAvailableUpdate({ version: state.version }, true);
+      await downloadAvailableUpdate(availableUpdate ?? { version: state.version }, true);
       return;
     }
     if (state.status === "downloaded") {
@@ -169,10 +173,12 @@ export function createDesktopUpdaterController({
   const listeners = {
     "checking-for-update": () => setState({ status: "checking", error: null }),
     "update-available": (info) => {
+      const manual = manualCheckPending;
       manualCheckPending = false;
+      availableUpdate = info;
       setState({ status: "available", version: info?.version || null, percent: null, error: null });
       writeLog(`version ${info?.version || "unknown"} available`);
-      void downloadAvailableUpdate(info);
+      void downloadAvailableUpdate(info, manual);
     },
     "update-not-available": (info) => {
       const showCurrent = manualCheckPending;

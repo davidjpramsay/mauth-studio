@@ -3,6 +3,7 @@ import type { ProjectSummary } from "@mauth-studio/shared";
 import type { HeaderSaveStatus } from "@/hooks/useProjectFileStatus";
 import type { EditorDocumentState } from "@/lib/editorApplicationRuntime";
 import type { PersistedEditorDocumentTab, PersistedEditorDocumentTabsSession } from "@/lib/editorDocumentTabs";
+import { loadBrowserJson, persistBrowserSnapshot, type BrowserStorageLike } from "./browserStorage.ts";
 
 export const EDITOR_DOCUMENT_TABS_STORAGE_KEY = "mauth-editor-open-documents-v1";
 
@@ -22,10 +23,27 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-function projectSummary(value: unknown): ProjectSummary | null {
+export function recoveredProjectSummary(value: unknown): ProjectSummary | null {
   const candidate = record(value);
   if (!candidate || typeof candidate.id !== "string" || typeof candidate.name !== "string") return null;
+  if (candidate.documentsPath !== undefined && typeof candidate.documentsPath !== "string") return null;
   return candidate as unknown as ProjectSummary;
+}
+
+// Older autosaves contain a relative path but not its owning folder. Borrow
+// only the matching binding; the active draft can be newer than the tab set.
+export function autosaveWithSessionOwner<
+  T extends { activeProject?: ProjectSummary; activeProjectFilePath?: string; activeProjectFileRevision?: number },
+>(snapshot: T | null, session: PersistedEditorDocumentTabsSession | null): T | null {
+  if (!snapshot?.activeProjectFilePath || snapshot.activeProject || !session) return snapshot;
+  const active = session.tabs.find((tab) => tab.id === session.activeTabId);
+  if (
+    !active?.project?.documentsPath ||
+    active.filePath !== snapshot.activeProjectFilePath ||
+    active.revision !== snapshot.activeProjectFileRevision
+  )
+    return snapshot;
+  return { ...snapshot, activeProject: active.project };
 }
 
 function navigation(value: unknown) {
@@ -53,7 +71,7 @@ function normalizedTab(
   return {
     id: candidate.id,
     title: candidate.title,
-    project: projectSummary(candidate.project),
+    project: recoveredProjectSummary(candidate.project),
     filePath: typeof candidate.filePath === "string" ? candidate.filePath : null,
     revision: typeof candidate.revision === "number" && Number.isInteger(candidate.revision) ? candidate.revision : null,
     document,
@@ -92,22 +110,15 @@ export function normalizePersistedEditorDocumentTabsSession(
 
 export function loadBrowserDocumentTabsSession(
   normalizeDocument: (value: unknown) => EditorDocumentState | null,
-  storage: Storage | null = typeof window === "undefined" ? null : window.localStorage,
+  storage?: BrowserStorageLike | null,
 ) {
-  if (!storage) return null;
-  try {
-    return normalizePersistedEditorDocumentTabsSession(
-      JSON.parse(storage.getItem(EDITOR_DOCUMENT_TABS_STORAGE_KEY) ?? "null"),
-      normalizeDocument,
-    );
-  } catch {
-    return null;
-  }
+  return loadBrowserJson({
+    key: EDITOR_DOCUMENT_TABS_STORAGE_KEY,
+    normalize: (value) => normalizePersistedEditorDocumentTabsSession(value, normalizeDocument),
+    storage,
+  });
 }
 
-export function saveBrowserDocumentTabsSession(
-  session: PersistedEditorDocumentTabsSession,
-  storage: Storage | null = typeof window === "undefined" ? null : window.localStorage,
-) {
-  storage?.setItem(EDITOR_DOCUMENT_TABS_STORAGE_KEY, JSON.stringify(session));
+export function saveBrowserDocumentTabsSession(session: PersistedEditorDocumentTabsSession, storage?: BrowserStorageLike | null) {
+  return persistBrowserSnapshot({ key: EDITOR_DOCUMENT_TABS_STORAGE_KEY, snapshot: session, storage });
 }

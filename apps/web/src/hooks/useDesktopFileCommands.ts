@@ -28,7 +28,11 @@ export function useDesktopFileCommands(options: Options) {
     async function run(command: string) {
       const context = current.current;
       if (!context.ready || busy) return;
-      const sameDocument = () => current.current.documentId === context.documentId && current.current.filePath === context.filePath;
+      const sameDocument = () =>
+        current.current.documentId === context.documentId &&
+        current.current.filePath === context.filePath &&
+        current.current.project?.id === context.project?.id &&
+        current.current.project?.documentsPath === context.project?.documentsPath;
       busy = true;
       try {
         if (command === "open") context.open();
@@ -39,7 +43,7 @@ export function useDesktopFileCommands(options: Options) {
           input.accept = ".zip";
           input.onchange = () => {
             const file = input.files?.[0];
-            if (file && sameDocument()) void context.restore(file);
+            if (file && sameDocument()) void current.current.restore(file);
           };
           input.click();
         } else if (context.documentOpen) {
@@ -81,7 +85,7 @@ export function useDesktopFileCommands(options: Options) {
               })) &&
               sameDocument()
             ) {
-              await context.restoreVersion(context.filePath, version.id, version.revision);
+              await current.current.restoreVersion(context.filePath, version.id, version.revision);
             }
           }
         }

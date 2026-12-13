@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { MauthSystemStatus, ProjectSummary } from "@mauth-studio/shared";
 import { Bot, Check, Copy, RefreshCw, Terminal, X } from "lucide-react";
 
@@ -90,49 +90,8 @@ function LauncherCommandRow({ command }: { command: LauncherCommand }) {
   );
 }
 
-function ConnectorCopyRow({ label, text, multiline = false }: { label: string; text: string; multiline?: boolean }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copyText() {
-    try {
-      await navigator.clipboard?.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  return (
-    <div className="grid gap-1 border-b border-slate-200/70 py-2 last:border-b-0 md:grid-cols-[10rem_minmax(0,1fr)]">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="flex min-w-0 items-start gap-2">
-        <code
-          className={cn(
-            "min-w-0 flex-1 select-all overflow-x-auto rounded-md bg-slate-950 px-2 py-1.5 font-mono text-xs leading-5 text-slate-50",
-            multiline && "max-h-40 whitespace-pre-wrap",
-          )}
-        >
-          {text}
-        </code>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={cn("shrink-0", lightPanelOutlineButtonClass)}
-          title={`Copy ${label.toLowerCase()}`}
-          aria-label={`Copy ${label.toLowerCase()}`}
-          onClick={() => void copyText()}
-        >
-          {copied ? <Check className="size-4 text-emerald-600" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-          <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
-        </Button>
-      </dd>
-    </div>
-  );
-}
-
 interface SystemStatusPanelProps {
+  onOpenAgentSetup?: () => void;
   open: boolean;
   status: MauthSystemStatus | null;
   state: SystemStatusState;
@@ -153,6 +112,7 @@ interface SystemStatusPanelProps {
 }
 
 export function SystemStatusPanel({
+  onOpenAgentSetup,
   open,
   status,
   state,
@@ -171,46 +131,16 @@ export function SystemStatusPanel({
   onRefresh,
   onClose,
 }: SystemStatusPanelProps) {
-  const [connectorInfo, setConnectorInfo] = useState<MauthAgentConnectorInfo | null>(null);
-  const [connectorMessage, setConnectorMessage] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    const desktop = window.mauthDesktop;
-    if (!desktop) {
-      setConnectorInfo(null);
-      setConnectorMessage("Agent setup is shown in the standalone or Electron development app.");
-      return;
-    }
-    let cancelled = false;
-    setConnectorMessage("Checking the installed connector…");
-    void desktop
-      .getAgentConnectorInfo()
-      .then((info) => {
-        if (cancelled) return;
-        setConnectorInfo(info);
-        setConnectorMessage(info.available ? "The connector is ready." : "The connector is missing from this app build.");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setConnectorInfo(null);
-        setConnectorMessage("Mauth Studio could not read the connector setup details.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
   if (!open) return null;
 
   const workspace = status?.workspace;
   const bridge = status?.bridge;
-  const gitSummary = [status?.git.branch, status?.git.commit, status?.git.dirty ? "dirty" : ""].filter(Boolean).join(" · ");
-  const activeFolder = workspace?.documentsPath ?? activeProject?.documentsPath ?? activeProject?.workspacePath ?? "";
+  const gitSummary = [status?.git?.branch, status?.git?.commit, status?.git?.dirty ? "dirty" : ""].filter(Boolean).join(" · ");
+  const activeFolder = activeProject?.documentsPath ?? workspace?.documentsPath ?? activeProject?.workspacePath ?? "";
   const activeFileLabel = systemStatusActiveFileLabel({ editorDocumentOpen, currentFileName, activeProjectPathLabel });
   const revisionLabel = systemStatusRevisionLabel({ editorDocumentOpen, activeProjectFileRevision });
   const launcherGuidance = systemStatusLauncherGuidance({ state, workspace });
-  const packagedRuntime = status?.runtime.packaged === true;
+  const packagedRuntime = status?.runtime?.packaged === true;
   const bridgeSummary = bridge
     ? `${bridge.activeSessionCount} active session${bridge.activeSessionCount === 1 ? "" : "s"} · ${bridge.pendingRequestCount} pending${bridge.authenticationRequired ? " · secured" : ""}`
     : "Unknown";
@@ -224,7 +154,7 @@ export function SystemStatusPanel({
         className="max-h-[calc(100vh-6rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-300 bg-white text-slate-950 shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="flex items-start justify-between gap-4 border-b p-4">
+        <header className="sticky top-0 z-10 flex flex-wrap items-start justify-between gap-3 border-b bg-white p-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className={cn("size-2.5 rounded-full", systemStatusTone(state))} aria-hidden="true" />
@@ -274,45 +204,20 @@ export function SystemStatusPanel({
             <p className="mt-2 text-xs leading-5 text-slate-500">{launcherGuidance.folderNote}</p>
           </section>
 
-          <section>
-            <div className="flex items-center gap-2">
-              <Bot className="size-4 text-slate-500" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-slate-950">Agent setup</h3>
-            </div>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              Set up each agent once, then keep Mauth Studio open while Codex or Claude edits the current document. The connector discovers
-              the app securely at runtime; no repository checkout, Node installation, API address, or saved token is required.
-            </p>
-            <dl className="mt-2 rounded-lg border border-slate-200 px-3">
-              <SystemStatusRow
-                label="Connector"
-                value={connectorInfo ? `${connectorInfo.bundled ? "Bundled" : "Development"} · ${connectorMessage}` : connectorMessage}
-              />
-              {connectorInfo?.connectorPath ? <SystemStatusRow label="Installed at" value={connectorInfo.connectorPath} /> : null}
-              {connectorInfo?.available ? (
-                <>
-                  <ConnectorCopyRow label="Codex" text={connectorInfo.codexSetupCommand} />
-                  <ConnectorCopyRow label="Claude Code" text={connectorInfo.claudeCodeSetupCommand} />
-                  <ConnectorCopyRow label="Claude Desktop" text={connectorInfo.claudeDesktopConfiguration} multiline />
-                  <ConnectorCopyRow label="Connection test" text={connectorInfo.doctorCommand} />
-                </>
-              ) : null}
-            </dl>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
-              Run the Codex or Claude Code command in Terminal. For Claude Desktop, merge the copied <code>mauth</code> entry into its
-              Developer configuration and restart Claude Desktop. If Mauth Studio is moved to another folder, run setup again so the saved
-              path stays valid.
-            </p>
-          </section>
+          {onOpenAgentSetup ? (
+            <Button variant="outline" className={lightPanelOutlineButtonClass} onClick={onOpenAgentSetup}>
+              <Bot aria-hidden="true" /> Set Up Codex or Claude...
+            </Button>
+          ) : null}
 
           <section>
             <h3 className="text-sm font-semibold text-slate-950">Process</h3>
             <dl className="mt-2 rounded-lg border border-slate-200 px-3">
               <SystemStatusRow label="Web version" value={`${webBuild.version} · ${compactBuildId(webBuild.buildId)}`} />
-              <SystemStatusRow label="Runtime" value={status?.runtime.kind} />
-              <SystemStatusRow label="App version" value={status?.runtime.appVersion} />
+              <SystemStatusRow label="Runtime" value={status?.runtime?.kind} />
+              <SystemStatusRow label="App version" value={status?.runtime?.appVersion} />
               <SystemStatusRow label="API URL" value={webBuild.apiBase} />
-              <SystemStatusRow label="Status route" value={status?.routes.systemStatus ?? "/api/system/status"} />
+              <SystemStatusRow label="Status route" value={status?.routes?.systemStatus ?? "/api/system/status"} />
               <SystemStatusRow label="API version" value={status?.apiVersion} />
               <SystemStatusRow label="API started" value={formatStatusDateTime(status?.startedAt)} />
               <SystemStatusRow label="API checked" value={formatStatusDateTime(status?.checkedAt)} />
@@ -325,14 +230,17 @@ export function SystemStatusPanel({
           <section>
             <h3 className="text-sm font-semibold text-slate-950">Storage</h3>
             <dl className="mt-2 rounded-lg border border-slate-200 px-3">
-              <SystemStatusRow label="Current folder" value={activeFolder} />
+              <SystemStatusRow label="Active folder" value={activeFolder} />
+              {workspace?.documentsPath && workspace.documentsPath !== activeFolder && (
+                <SystemStatusRow label="Files folder" value={workspace.documentsPath} />
+              )}
               <SystemStatusRow label="Default folder" value={workspace?.defaultDocumentsPath} />
-              <SystemStatusRow label="Metadata folder" value={workspace?.metadataPath} />
+              {workspace?.documentsPath === activeFolder && <SystemStatusRow label="Metadata folder" value={workspace.metadataPath} />}
               <SystemStatusRow
                 label="Folder mode"
                 value={
-                  workspace
-                    ? workspace.isExternalDocumentsFolder
+                  workspace?.defaultDocumentsPath && activeFolder
+                    ? activeFolder !== workspace.defaultDocumentsPath
                       ? "External documents folder"
                       : "Default Mauth documents folder"
                     : "Unknown"
@@ -350,12 +258,12 @@ export function SystemStatusPanel({
             <h3 className="text-sm font-semibold text-slate-950">Agent Bridge</h3>
             <dl className="mt-2 rounded-lg border border-slate-200 px-3">
               <SystemStatusRow label="Bridge" value={bridgeSummary} />
-              <SystemStatusRow label="Register route" value={bridge?.routes.browserRegister} />
-              <SystemStatusRow label="Unregister route" value={bridge?.routes.browserUnregister} />
+              <SystemStatusRow label="Register route" value={bridge?.routes?.browserRegister} />
+              <SystemStatusRow label="Unregister route" value={bridge?.routes?.browserUnregister} />
               <SystemStatusRow
                 label="Sessions"
                 value={
-                  bridge?.sessions.length ? (
+                  bridge?.sessions?.length ? (
                     <div className="space-y-1">
                       {bridge.sessions.map((session) => (
                         <div key={session.sessionId} className="rounded-md bg-slate-50 p-2">

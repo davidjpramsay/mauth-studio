@@ -33,3 +33,49 @@ export function packagedSidecarExecutable(resourceRoot, platform) {
 export function packagedAgentConnectorFileName(platform) {
   return platform === "win32" ? "mauth-agent-mcp.cmd" : "mauth-agent-mcp";
 }
+
+// Only user-scoped assistant settings. Never look in a project, login store or keychain.
+export function assistantLocations({ platform, homeDirectory, env }) {
+  const mac = platform === "darwin";
+  const windows = platform === "win32";
+  const appData = mac
+    ? path.join(homeDirectory, "Library", "Application Support")
+    : windows
+      ? env.APPDATA || path.join(homeDirectory, "AppData", "Roaming")
+      : env.XDG_CONFIG_HOME || path.join(homeDirectory, ".config");
+  const appRoots = mac ? ["/Applications", path.join(homeDirectory, "Applications")] : [];
+  const appFiles = (suffix) => appRoots.map((root) => path.join(root, suffix));
+  const bins = new Set([
+    path.join(homeDirectory, ".local", "bin"),
+    ...(mac ? ["/opt/homebrew/bin", "/usr/local/bin"] : []),
+    ...(env.PATH ?? "").split(path.delimiter).filter((directory) => path.isAbsolute(directory)),
+  ]);
+  const commands = (name) => Array.from(bins, (directory) => path.join(directory, windows ? name + ".exe" : name));
+  const codexHome = env.CODEX_HOME || path.join(homeDirectory, ".codex");
+  return {
+    codex: {
+      config: path.join(codexHome, "config.toml"),
+      executables: commands("codex"),
+      desktopExecutables: [
+        ...appFiles("Codex.app/Contents/Resources/codex"),
+        ...appFiles("ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),
+        ...appFiles("Codex.app/Contents/MacOS/Codex"),
+      ],
+    },
+    claudeCode: {
+      config: path.join(env.CLAUDE_CONFIG_DIR || homeDirectory, ".claude.json"),
+      executables: commands("claude"),
+    },
+    claudeDesktop: {
+      config: path.join(appData, "Claude", "claude_desktop_config.json"),
+      executables: [
+        ...appFiles("Claude.app/Contents/MacOS/Claude"),
+        ...(windows && env.LOCALAPPDATA ? [path.join(env.LOCALAPPDATA, "AnthropicClaude", "claude.exe")] : []),
+      ],
+    },
+  };
+}
+
+export function agentSetupHelperPath(resourceRoot, packaged) {
+  return packaged ? path.join(resourceRoot, "agent", "mauth-agent-setup.cjs") : path.join(resourceRoot, "scripts", "mauth-agent-setup.mjs");
+}

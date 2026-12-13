@@ -291,9 +291,9 @@ def get_project(project_id: str) -> dict:
 
 
 @router.put("/projects/{project_id}")
-def update_project(project_id: str, request: ProjectRequest) -> dict:
+def update_project(project_id: str, request: ProjectRequest, service: ProjectStorage) -> dict:
     try:
-        return project_storage_service.update_project(project_id, request.model_dump(exclude_unset=True))
+        return service.update_project(project_id, request.model_dump(exclude_unset=True))
     except STORAGE_OPERATION_ERRORS as error:
         raise storage_http_error(error) from error
 
@@ -356,10 +356,14 @@ def list_project_file_versions(project_id: str, service: ProjectStorage, path: s
 
 @router.post("/projects/{project_id}/versions/{version_id}/restore")
 def restore_project_file_version(
-    project_id: str, version_id: str, service: ProjectStorage, path: str = Query(...)
+    project_id: str,
+    version_id: str,
+    service: ProjectStorage,
+    path: str = Query(...),
+    base_revision: int | None = Query(None, alias="baseRevision"),
 ) -> dict:
     try:
-        return service.restore_version(project_id, path, version_id)
+        return service.restore_version(project_id, path, version_id, base_revision)
     except STORAGE_OPERATION_ERRORS as error:
         raise storage_http_error(error) from error
 

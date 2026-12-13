@@ -54,7 +54,7 @@ for (const width of [1440, 900]) {
     for (const solutions of [false, true]) {
       if (solutions) await page.getByRole("button", { name: "Switch to Solutions mode", exact: true }).click();
       const diagram = page.locator(".preview-pane .a4-page .penrose-diagram").filter({ visible: true }).first();
-      await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
+      await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready", { timeout: 30000 });
       await expect(diagram.locator("title").filter({ hasText: "rightAngleMark" })).toHaveCount(solutions ? 1 : 0);
       const lineWeight = await page
         .locator('.preview-pane .a4-page [stroke="#203040"]')

@@ -1,6 +1,6 @@
 # Connect Codex Or Claude
 
-Mauth Studio works as a standalone app. Connecting an agent is optional and takes one setup command.
+Mauth Studio works without AI. If you already use Codex, Claude Code or Claude Desktop, you can connect that assistant to the open editor.
 
 ## Install Mauth Studio
 
@@ -12,16 +12,20 @@ No source checkout, Python, Node.js, pnpm, or permanently open Terminal window i
 
 ## Connect An Agent Once
 
-1. In Mauth Studio, choose **Help > Set Up Codex or Claude...**.
-2. Copy the command or configuration for your agent.
-3. Run the Codex or Claude Code command once. For Claude Desktop, merge the shown `mauth` entry into **Settings > Developer > Edit Config**, then restart Claude Desktop.
-4. Keep Mauth Studio open while the agent is using it.
+Choose **Help > Set Up Codex or Claude...**. The updated setup window checks this Mac when you open it or select **Check again**. Pick the assistant you use.
 
-That is the complete setup. You do not need a special prompt. Ask naturally, for example:
+| Status         | Next step                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Not found      | Install the assistant if you want to use it, or close setup and continue editing.                                          |
+| Not configured | Run the displayed command once in Terminal, or add the supplied entry to your assistant's settings. Restart the assistant. |
+| Not ready      | Follow the specific repair shown. For a moved app, correct the existing `mauth` command instead of adding a second entry.  |
+| Ready          | Select **Copy example prompt** and paste it into an existing chat. Keep Mauth open.                                        |
 
-> Use Mauth Studio to inspect the open assessment, fix its formatting, validate it, and check the Student and Solutions previews.
+**Ready** means the configured local connector answered a read-only check against this editor. It does not confirm a sign-in, a subscription or which tools a particular chat has loaded. The check reads no assessment, sends no model request and never edits assistant settings. The example is optional: it asks the assistant to inspect, not edit, the open assessment. Only paste it into a chat you trust with that content.
 
-MCP is simply the local connection that gives the agent structured Mauth tools. It does not require the repository and does not upload a document to a separate Mauth service.
+The check covers user settings, not project-specific or managed overrides. On a standard Mac these are `~/.codex/config.toml` for Codex, `~/.claude.json` for Claude Code and **Settings > Developer > Edit Config** for Claude Desktop. Keep other entries intact when editing. For Claude Desktop, merge just `mauth` under `mcpServers`.
+
+**Using the public v0.1.5 build?** Its older setup panel lists the commands together. Copy the one for your assistant and run the connection test separately. The newer status checks are in the local development build.
 
 ## What The Connector Does
 

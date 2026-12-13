@@ -135,6 +135,27 @@ function graph3dPointCoords(value: unknown, pointMap: Map<string, Graph3DPoint>)
   return coords.every(Number.isFinite) ? coords : null;
 }
 
+export function graph3dEndpointLabel(value: Graph3DDimensionData["from"]) {
+  if (typeof value === "string") return value || "Select a point";
+  const coords = graph3dPointCoords(value, new Map());
+  if (coords) return `(${coords.join(", ")})`;
+  return (!Array.isArray(value) && (value?.id || value?.name)) || "Select a point";
+}
+
+export function nextGraph3dEndpoints(points: Graph3DPointData[], lines: Graph3DDimensionData[]) {
+  const ids = points.map((point, index) => graph3dElementId(point, "point", index));
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let j = i + 1; j < ids.length; j += 1) {
+      const from = ids[i];
+      const to = ids[j];
+      if (!lines.some((line) => (line.from === from && line.to === to) || (line.from === to && line.to === from))) {
+        return { from, to };
+      }
+    }
+  }
+  return { from: ids[0], to: ids[1] };
+}
+
 export function graph3dPerpendicularTargetOptions(config: GraphConfig, dimensionIndex: number): Graph3DPerpendicularTargetOption[] {
   const dimensions = normalizedGraph3DElements(config, "dimension");
   const dimension = dimensions[dimensionIndex];

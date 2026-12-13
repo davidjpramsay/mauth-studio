@@ -47,7 +47,9 @@ for (const type of ["geometricConstruction", "network", "setDiagram"]) {
     draft.questions[0].contentBlocks = [{ id: "security", kind: "diagram", graphConfig: { ...advanced, type } }];
     await loadFixture(page, draft);
     await page.route("**/api/diagram/penrose", (route) => route.fulfill({ json: response }));
-    await page.getByRole("button", { name: "Retry diagram", exact: true }).first().click();
+    // Load only after the specific route is in place. Depending on when the
+    // first render starts it may already have the response, with no Retry.
+    await page.reload();
     const diagram = page.locator(".preview-pane .a4-page .penrose-diagram").filter({ visible: true }).first();
     await expect(diagram).toHaveAttribute("data-mauth-print-render-state", "ready");
     // The app adds its own cursor/touch styles to draggable label wrappers.

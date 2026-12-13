@@ -9,6 +9,11 @@ interface DiskAutosaveResult {
 }
 
 interface UseEditorCloseControllerOptions<TAutosave> {
+  currentDocumentIdentity?: () => string | null;
+  currentEditorDocumentFingerprint: () => string;
+  activeProjectFilePathRef: MutableRefObject<string | null>;
+  activeProjectFileRevisionRef: MutableRefObject<number | null>;
+  lastProjectSaveFingerprintRef: MutableRefObject<string | null>;
   editorDocumentOpenRef: MutableRefObject<boolean>;
   fileOperationBusy: boolean;
   activeProjectFilePath: string | null;
@@ -57,6 +62,11 @@ export function resolveEditorClosePlan({
 }
 
 export function useEditorCloseController<TAutosave>({
+  currentDocumentIdentity,
+  currentEditorDocumentFingerprint,
+  activeProjectFilePathRef,
+  activeProjectFileRevisionRef,
+  lastProjectSaveFingerprintRef,
   editorDocumentOpenRef,
   fileOperationBusy,
   activeProjectFilePath,
@@ -101,7 +111,7 @@ export function useEditorCloseController<TAutosave>({
         })
         .catch(() => {
           setDraftAutosaveStatus("unavailable");
-          setDraftAutosaveMessage("Disk autosave failed: using browser backup only");
+          setDraftAutosaveMessage("Disk autosave failed. Check your saved files before quitting.");
         });
     }
   }
@@ -124,6 +134,15 @@ export function useEditorCloseController<TAutosave>({
       hasUnsavedDraftChanges,
     });
     if (closePlan === "ignore") return false;
+    if (closePlan === "close") return true;
+
+    const documentId = currentDocumentIdentity?.();
+    const revision = activeProjectFileRevisionRef.current;
+    const fingerprint = currentEditorDocumentFingerprint();
+    const sameDocument = () =>
+      editorDocumentOpenRef.current && currentDocumentIdentity?.() === documentId && currentEditorDocumentFingerprint() === fingerprint;
+    const canConfirm = () =>
+      sameDocument() && activeProjectFilePathRef.current === activeProjectFilePath && activeProjectFileRevisionRef.current === revision;
 
     if (closePlan === "confirm-project-save" && activeProjectFilePath) {
       const closeChoice = await dialogs.choose({
@@ -134,7 +153,8 @@ export function useEditorCloseController<TAutosave>({
           { value: "save", label: "Save and close" },
         ],
       });
-      if (closeChoice === null) return false;
+      if (closeChoice === null || !canConfirm()) return false;
+      if (closeChoice === "discard") return true;
       if (closeChoice === "save") {
         try {
           await writeCurrentTestProjectFile(activeProjectFilePath, currentProjectFileName);
@@ -153,7 +173,8 @@ export function useEditorCloseController<TAutosave>({
           { value: "save", label: "Save and close" },
         ],
       });
-      if (closeChoice === null) return false;
+      if (closeChoice === null || !canConfirm()) return false;
+      if (closeChoice === "discard") return true;
       if (closeChoice === "save") {
         const saved = await saveCurrentTestToProjectFile("");
         if (!saved) {
@@ -163,6 +184,11 @@ export function useEditorCloseController<TAutosave>({
       }
     }
 
+    // A completed write acknowledges only the version actually sent to disk.
+    if (!sameDocument() || lastProjectSaveFingerprintRef.current !== fingerprint) {
+      setProjectFilesMessage("Close cancelled; the document changed while saving");
+      return false;
+    }
     return true;
   }
 

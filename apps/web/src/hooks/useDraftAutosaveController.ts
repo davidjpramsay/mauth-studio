@@ -80,7 +80,7 @@ export function useDraftAutosaveController<TAutosave extends AutosaveSnapshotLik
           const delay = recoveryRetryDelay(++failuresRef.current);
           retryAtRef.current = Date.now() + delay;
           current.setDraftAutosaveStatus("unavailable");
-          current.setDraftAutosaveMessage("Disk backup unavailable. Browser backup retained; retrying automatically.");
+          current.setDraftAutosaveMessage("Disk backup unavailable. Retrying automatically; save your work before quitting.");
           retryTimer = window.setTimeout(() => setRetry((value) => value + 1), delay);
         }
       },

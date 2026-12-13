@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizePersistedEditorDocumentTabsSession } from "./editorDocumentTabPersistence.ts";
+import { normalizePersistedEditorDocumentTabsSession, saveBrowserDocumentTabsSession } from "./editorDocumentTabPersistence.ts";
 import type { EditorDocumentState } from "./editorApplicationRuntime.ts";
 
 const document = {
@@ -48,4 +48,17 @@ test("tab session normalization rejects malformed roots", () => {
     normalizePersistedEditorDocumentTabsSession({ tabs: "wrong" }, () => document),
     null,
   );
+});
+
+test("a full browser cache does not throw before disk recovery can run", () => {
+  const saved = saveBrowserDocumentTabsSession(
+    { activeTabId: null, tabs: [] },
+    {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      },
+    },
+  );
+  assert.equal(saved, false);
 });

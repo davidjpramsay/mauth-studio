@@ -775,6 +775,20 @@ async function exerciseDiagramInspectorCycle(page, inspector, diagramPanelElemen
   assert.equal(await addDimensionButton.isDisabled(), false, `${mode}: Add dimension should be enabled for the default 3D points`);
   await addDimensionButton.evaluate((button) => button.click());
   await addDimensionButton.evaluate((button) => button.click());
+  assert.deepEqual(
+    await page.locator('[data-graph3d-item-kind="dimension"]').evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(row.querySelectorAll("select"))
+          .slice(0, 2)
+          .map((select) => select.value),
+      ),
+    ),
+    [
+      ["O", "A"],
+      ["O", "B"],
+    ],
+    `${mode}: new dimensions should use distinct, connected lines`,
+  );
   const perpendicularSelectors = page.locator("[data-graph3d-perpendicular-select]");
   assert.equal(await perpendicularSelectors.count(), 2, `${mode}: each 3D dimension should expose a perpendicular relationship control`);
   await page.locator("[data-graph3d-annotations]").getByText("Annotations", { exact: true }).waitFor();
@@ -818,7 +832,7 @@ async function exerciseDiagramInspectorCycle(page, inspector, diagramPanelElemen
 
   await selectDiagramType(page, inspector, label, "network", "Network settings");
   await inspector.locator(`input[aria-label='${label} Penrose scale']`).fill(mode === "wide" ? "105" : "95");
-  await inspector.getByRole("button", { name: "Network preset" }).click();
+  await inspector.getByRole("button", { name: "Resample" }).click();
   await inspector.locator(`input[aria-label='${label} show node dots']`).uncheck();
   await inspector.locator(`input[aria-label='${label} show node labels']`).uncheck();
   await assertPanelLacks(diagramPanelElement, [/\bDiagram scale\b/i, /\bResample\b/i, /\bShow node dots\b/i], `${mode} network`);

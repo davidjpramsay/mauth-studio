@@ -27,6 +27,7 @@ export function macShipPreflightProblems({
   clean,
   head,
   originMain,
+  buildCommit,
   notesExist,
   existingRelease = null,
   remoteTagCommit = null,
@@ -36,6 +37,7 @@ export function macShipPreflightProblems({
   if (branch !== "main") problems.push("macos:ship must run from the main branch");
   if (!clean) problems.push("the Git worktree must be clean");
   if (!head || head !== originMain) problems.push("main must match origin/main exactly");
+  if (buildCommit && head !== buildCommit) problems.push("HEAD changed during the release build");
   if (!notesExist) problems.push(`docs/releases/${macReleaseTag(version)}.md is required`);
   if (remoteTagCommit && remoteTagCommit !== head) problems.push(`${macReleaseTag(version)} already points to another commit`);
   if (existingRelease && !existingRelease.isDraft) problems.push(`${macReleaseTag(version)} is already publicly released`);
@@ -55,7 +57,8 @@ export function remoteReleaseAssetProblems(localAssets, remoteAssets) {
       continue;
     }
     if (Number(remote.size) !== local.size) problems.push(`size mismatch for ${local.name}`);
-    if (remote.digest && remote.digest !== `sha256:${local.sha256}`) problems.push(`digest mismatch for ${local.name}`);
+    if (!remote.digest) problems.push(`missing digest for ${local.name}`);
+    else if (remote.digest !== `sha256:${local.sha256}`) problems.push(`digest mismatch for ${local.name}`);
   }
   for (const remote of remoteAssets) {
     if (!localAssets.some((local) => local.name === remote.name)) problems.push(`unexpected remote asset ${remote.name}`);

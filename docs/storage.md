@@ -70,6 +70,10 @@ The backend writes these legacy files atomically by writing a temporary file fir
 
 ## Autosave
 
+For a saved document, the private recovery draft records its owning project and documents folder in `activeProject`. This field does not belong in portable `.mauth` files. For an older draft without a folder, the active tab can supply one when both the relative path and revision match. Its older document content never replaces the draft.
+
+Tab ids stay stable through Save As. Reopening the original uses its folder and path to find a tab, not a possibly reused filename or id. Switching tabs does not change the default folder or wait for a cloud directory listing. A full browser cache cannot prevent a disk backup.
+
 The editor autosaves the current working document to `autosave/current-test.json` under the active private state root after a short debounce. Autosave is a recovery draft, not a project-file save. The draft includes front matter, questions, formatting config, the active project file path, the active file revision that was last loaded/saved, and a portability copy of the selected logo.
 
 Draft and open-tab backups do not depend on the cloud project index being available. Each backup stream serializes its writes so an older request cannot finish after and overwrite a newer one. Temporary failures retain browser fallback data, show an unavailable backup status, and retry automatically; draft retry delays increase to a maximum of 30 seconds. Active-file synchronization remains responsible for revision conflicts.
@@ -81,6 +85,8 @@ On startup the web app asks the API for disk autosave first, then falls back to 
 One-time legacy test, autosave, logo, and version directory migration is atomic. Mauth copies into a unique temporary sibling directory and renames the complete tree into place, so concurrent startup requests cannot fail by copying to the same target or read a partially migrated recovery tree.
 
 ## Project Files
+
+Version restore in the editor supplies a `baseRevision` query parameter. A stale revision cannot silently overwrite a newer file. Resolving a save conflict explicitly allows a restore against the newly checked disk revision. If the active tab, folder, path, loaded revision or editor content changes during the restore, the result cannot replace the new editor state. An already completed disk restore remains in the file's version history.
 
 The project/file storage slice is file-backed. In normal runtime it stores user-facing document content under `~/Documents/Mauth/Documents` and default-project metadata under Application Support. It is intentionally shaped like the future database-backed project system and is the current user-facing file model.
 

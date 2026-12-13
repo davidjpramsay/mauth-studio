@@ -41,6 +41,7 @@ export function useEditorProjectFileManagementController({
   hasUnsavedProjectChanges,
   currentProjectFileName,
   currentEditorDocument,
+  currentRestoreContext,
   currentLogos,
   prepareCurrentProjectFileTransition,
   applySavedProjectDocument,
@@ -74,13 +75,13 @@ export function useEditorProjectFileManagementController({
   const projectVersionsController = useProjectVersionsController({
     activeProject,
     activeProjectFilePath,
+    currentRestoreContext,
     prepareCurrentProjectFileTransition,
     applyRestoredProjectDocument: (project: ProjectSummary, filePath: string, restoredDocument: ProjectFileDocument) => {
       const savedTest = parseProjectSavedDocument(restoredDocument.content, normalizeSavedTest);
       if (!savedTest) throw new Error("Unsupported project file");
       applySavedProjectDocument(project, filePath, savedTest, restoredDocument.revision);
     },
-    setActiveProject,
     setProjectFiles,
     setProjectFilesStatus,
     setProjectFilesMessage,
